@@ -1,0 +1,18 @@
+{
+  "name": "offline-forms-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0 <23"
+  },
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w @fieldnotes/node-api",
+    "dev:web": "npm run dev -w @fieldnotes/react-web",
+    "test": "npm run test -w @fieldnotes/node-api",
+    "build": "npm run build -w @fieldnotes/react-web"
+  }
+}
