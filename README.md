@@ -25,3 +25,7 @@ The displayed response is actual API output; cookie/CSRF values are deliberately
 Relevant files: apps/node-api/src/app.mjs (middleware/routes), database.mjs (users/session store), server.mjs (private local secret and server); apps/react-web/src/main.jsx (actual form and response checks). npm test covers API/CSRF/owner-independent persistence boundaries. Client and server are separate real applications; Vite dev mode can run in a second terminal for code edits, or the built app can be served by Node for the single-origin demonstration.
 
 .local contains private generated secret, database and sessions; excluded from Git. Do not delete it to debug useful data. This is an online auth lesson, not offline authorization, a production deployment/security certification or a finished collection. Follow the later project guides before production.
+
+## Develop through Vite
+
+Terminal1: `SEED_DEMO=1 npm run dev:api`. Terminal2: `npm run dev:web`. Open http://127.0.0.1:54261. Use Node22.19 in each terminal. The explicit proxy keeps `changeOrigin:false` so the forwarded Host agrees with the browser Origin. Vite string shorthand rewrites Host, which causes the server origin check to reject sign-in. Keep origin/CSRF validation enabled. The built Node-served app uses54260 without this development proxy.
