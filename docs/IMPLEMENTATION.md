@@ -1,12 +1,5 @@
-# Approved implementation order
+# Part01 checkpoint boundary
 
-Build the complete Node/React reference first. This repository is isolated from the creator Studio so real feature branches can be reviewed and recorded independently. Preserve the old Django prototype as reference.
+This end checkpoint adds only online Node/React session login, reload restoration, protected reference access and logout to the working foundation. It deliberately does not include offline forms/photos/outbox/renewal. Run the README commands independently; six API tests and the built app verify this feature. Creator browser checks at390/1440 include a real server-process restart with stable SQLite and session secret.
 
-1. Reference foundation (implemented): real React app reaches real Express API through same-origin development proxy; structured health/error responses; API test; production frontend build; actual desktop/phone render check.
-2. Shared contract and Node session/login/logout/reference data. Choose durable local/deployment storage and established authentication/session libraries before implementing auth; no browser-stored authorization claims.
-3. Durable drafts/photos, service worker, lookup preparation and outbox state machine; ownership/concurrency/retry/recovery tests.
-4. Explicit isolated fault fixtures, fresh setup and browser verification.
-5. Actual tested start/end branches+immutable tags per feature; one IDE/terminal/browser teaching episode, fresh cold review before expanding recordings.
-6. Other required editions and compatibility/account-switching collection tests.
-
-One Gumroad product contains all editions. Source/edition implementation is incomplete. Price/license/publication remain unselected. No account/secrets/live customer data in example captures.
+A session is server authorization, not a saved browser display name. SQLite, established express-session/CSRF middleware and the supplied adapter are shown explicitly in the lesson. Public production hosting and later features are separate work. One eventual collection contains every approved edition; pricing/publication remain unselected.

@@ -1,28 +1,27 @@
-# Fieldnotes — offline forms collection source
+# Part01 end — persistent Node/React login
 
-Approved reference: Node.js/Express backend + React/Vite frontend. The complete collection will also include Python/Django and C#/ASP.NET Core APIs; Vue and external-API Next.js frontends; integrated Next.js and C# Razor Pages applications. All belong to **one Gumroad product**, not separately priced starters or stacks.
+This is the complete **auth-end** feature checkpoint. It builds on the real `node-react/01-auth-start` foundation. Later offline/photo/queue features are not included or required.
 
-## Current status
-
-Working Node/React foundation only: React calls a real Express health endpoint through the development proxy. Authentication, forms, photos, offline storage/sync and additional editions are **not implemented here yet**. Existing Django code and silent cuts are historical reference, not completion of this plan.
-
-## Run this exact checkpoint
-
-Requires Node22.19.x and npm. From this repository root:
+From this repository root, using Node22.19.x:
 
 ```sh
 nvm use
 npm ci
 npm test
 npm run build
+SEED_DEMO=1 SERVE_WEB=1 npm run start:api
 ```
 
-In terminal1, run `npm run dev:api` (http://127.0.0.1:54260). In terminal2, run `npm run dev:web`. Open http://127.0.0.1:54261 and confirm “Connected to the Node.js API.” Closing the API and reloading displays an error instead of a false success.
+Open http://127.0.0.1:54260. Sign in with the published synthetic localhost fixture Holmes / community-demo-2026. Do not reuse it for real accounts or expose the seeded development app publicly.
 
-Local preview servers bind only to loopback. This is not a production deployment. No credentials or cloud services are needed for the foundation. `.local/`, node_modules and build output are excluded from Git.
+1. Before login, Check protected endpoint displays401.
+2. Sign in. Check session shows the server's authenticated user; Check protected endpoint returns200.
+3. Reload the page and verify the same server session restores the UI.
+4. Sign out; Check session shows user:null and protected data returns401 again.
+5. Stop/restart the Node process using the same .local folder/secret; an unexpired existing session remains valid. Use a separate browser profile when comparing start/end editions.
 
-## Source checkpoints
+The displayed response is actual API output; cookie/CSRF values are deliberately omitted. Auth uses established express-session and csrf-sync, persistent SQLite sessions, session-ID regeneration after login, HttpOnly/SameSite cookies and a sign-in limiter. Password verification uses Node scrypt. The cookie is an opaque signed session identifier, not browser-stored authorization or the password.
 
-Each real implemented feature will have tested start/end branches and immutable tags, pinned by commit in the lesson. The first foundation checkpoint is the start of the auth feature; an auth-end checkpoint must not exist until authentication has actually been implemented and verified. Each later start supplies completed prerequisites. `git diff <start>..<end>` must show the meaningful code taught on screen.
+Relevant files: apps/node-api/src/app.mjs (middleware/routes), database.mjs (users/session store), server.mjs (private local secret and server); apps/react-web/src/main.jsx (actual form and response checks). npm test covers API/CSRF/owner-independent persistence boundaries. Client and server are separate real applications; Vite dev mode can run in a second terminal for code edits, or the built app can be served by Node for the single-origin demonstration.
 
-See docs/IMPLEMENTATION.md and the parent Studio plan at research/editorial/2026-12-25/offline-forms-pwa/SERIES.md.
+.local contains private generated secret, database and sessions; excluded from Git. Do not delete it to debug useful data. This is an online auth lesson, not offline authorization, a production deployment/security certification or a finished collection. Follow the later project guides before production.
