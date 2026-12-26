@@ -1,6 +1,8 @@
+> Corrected checkpoint: `node-react/04-photos-end-v0.1.1`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
+
 # Part04 — Keep real photo bytes with offline drafts
 
-This standalone Node/Express + React/Vite checkpoint includes completed login and offline-shell code. Start: node-react/04-photos-start-v0.1.1 at94a6a191b3c4c8e84248b34596cd7d69e025d283. Finished local source tag: node-react/04-photos-end-v0.1.0. Independent bounded technical review passes; source delivery, article and recorded episode remain separate work. No finished video or public deployment is claimed.
+This standalone Node/Express + React/Vite checkpoint includes completed login and offline-shell code. Start: node-react/04-photos-start-v0.1.2 at94a6a191b3c4c8e84248b34596cd7d69e025d283. Finished local source tag: node-react/04-photos-end-v0.1.1. Independent bounded technical review passes; source delivery, article and recorded episode remain separate work. No finished video or public deployment is claimed.
 
 ## Run it
 
