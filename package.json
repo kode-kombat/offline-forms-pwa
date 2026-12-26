@@ -14,6 +14,11 @@
     "dev:web": "npm run dev -w @fieldnotes/react-web",
     "test": "npm run test -w @fieldnotes/node-api",
     "build": "npm run build -w @fieldnotes/react-web",
-    "start:api": "npm run start -w @fieldnotes/node-api"
+    "start:api": "npm run start -w @fieldnotes/node-api",
+    "test:browser": "npm run build && node tests/shell-browser.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1",
+    "prettier": "3.10.3"
   }
 }
