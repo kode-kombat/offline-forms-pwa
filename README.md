@@ -1,3 +1,5 @@
+> Corrected checkpoint: `node-react/02-shell-end-v0.1.3`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. The worker source is formatted for branch-by-branch reading; public-shell policy is retained.
+
 # Part02 — Installable shell and offline reopening
 
 This end checkpoint builds on the complete Part01 Node/React authentication source. Start: node-react/02-shell-start-v0.1.0 at c473079250b4ac31e17ef7466d84d5b826407c10.
