@@ -25,7 +25,8 @@
     "test:scheduler": "node --test tests/retry-schedule.test.mjs",
     "test:browser:retries": "npm run build && node tests/retries-browser.cjs",
     "test:browser:sync": "npm run build && node tests/sync-browser.cjs && node tests/sync-coordination-browser.mjs",
-    "test:browser:session": "npm run build && node tests/session-recovery-browser.cjs && node tests/session-notice-browser.mjs && node tests/session-security-browser.mjs"
+    "test:browser:session": "npm run build && node tests/session-recovery-browser.cjs && node tests/session-notice-browser.mjs && node tests/session-security-browser.mjs",
+    "test:browser:navigation": "npm run build && node tests/navigation-browser.cjs"
   },
   "devDependencies": {
     "playwright": "1.66.1",
