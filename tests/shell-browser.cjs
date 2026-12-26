@@ -224,15 +224,15 @@ async function until(fn, label) {
     const broken = await browser.newContext(),
       icon = path.join(root, 'apps/react-web/dist/icon-512.png'),
       saved = fs.readFileSync(icon);
-    fs.unlinkSync(icon);
-    assert(
-      (await fetch(origin + '/icon-512.png')).status === 404,
-      'Missing install icon must return404, never the HTML shell'
-    );
+    const failedPage = await broken.newPage();
     try {
-      const page = await broken.newPage();
-      await page.goto(origin);
-      await page
+      fs.unlinkSync(icon);
+      assert(
+        (await fetch(origin + '/icon-512.png')).status === 404,
+        'Missing install icon must return404, never the HTML shell'
+      );
+      await failedPage.goto(origin);
+      await failedPage
         .getByText('Offline setup failed. Keep a connection, reload and try again.', {
           exact: true
         })
@@ -240,6 +240,22 @@ async function until(fn, label) {
       results.push({ missingShellAssetReportsSetupFailure: true });
     } finally {
       fs.writeFileSync(icon, saved);
+    }
+    try {
+      await failedPage.reload();
+      await failedPage
+        .getByText('Ready for offline reopening on this device.', { exact: true })
+        .waitFor();
+      await broken.setOffline(true);
+      await failedPage.reload();
+      await failedPage
+        .getByRole('heading', { name: 'Keep your login after reload.', exact: true })
+        .waitFor();
+      results.push({
+        restoredAssetRetryPreparesSuccessfully: true,
+        recoveredShellReopensOffline: true
+      });
+    } finally {
       await broken.close();
     }
     fs.writeFileSync(
