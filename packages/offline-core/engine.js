@@ -388,17 +388,28 @@ export class Fieldnotes {
     this.clearEditorNotice();
   }
   async openDraft(id) {
-    if (this.snapshot.busy) return;
-    if (this.snapshot.dirty)
-      throw forNotice(
-        Error('Save current changes before opening another draft.'),
-        'save'
-      );
-    const row = await read(id);
-    if (!row || row.kind !== 'draft' || row.ownerId !== this.snapshot.user?.id)
-      throw Error('Draft unavailable for this account.');
-    this.set({ draft: row, dirty: false, saveStatus: 'Saved on this device' });
-    this.clearEditorNotice();
+    return this.exclusive(async () => {
+      if (this.snapshot.dirty)
+        throw forNotice(
+          Error('Save current changes before opening another draft.'),
+          'save'
+        );
+      const ownerId = this.snapshot.user?.id;
+      if (!ownerId) throw Error('Draft unavailable for this account.');
+      const row = await read(id);
+      const owner = await read('device-owner');
+      if (
+        !row ||
+        row.kind !== 'draft' ||
+        row.ownerId !== ownerId ||
+        owner?.locked ||
+        owner?.user?.id !== ownerId ||
+        this.snapshot.user?.id !== ownerId
+      )
+        throw Error('Draft unavailable for this account.');
+      this.set({ draft: row, dirty: false, saveStatus: 'Saved on this device' });
+      this.clearEditorNotice();
+    });
   }
   async refresh() {
     if (!this.snapshot.user) return;
