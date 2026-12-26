@@ -19,7 +19,8 @@
     "test:browser": "npm run build && node tests/drafts-browser.cjs",
     "test:browser:shell": "npm run build && node tests/shell-browser.cjs",
     "test:browser:storage": "npm run build && node tests/storage-browser.cjs",
-    "test:browser:photos": "npm run build && node tests/photos-browser.cjs"
+    "test:browser:photos": "npm run build && node tests/photos-browser.cjs",
+    "test:browser:references": "npm run build && node tests/references-browser.cjs && node tests/reference-recovery-browser.cjs"
   },
   "devDependencies": {
     "playwright": "1.66.1",

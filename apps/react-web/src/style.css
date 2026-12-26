@@ -201,3 +201,49 @@ input[type='file'] {
 .photos {
   margin: 24px 0;
 }
+
+select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.8rem;
+  border: 1px solid #7186a0;
+  border-radius: 0.3rem;
+  background: white;
+  color: #15243a;
+  font: inherit;
+  margin-bottom: 1rem;
+}
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+[data-reference-status] {
+  padding: 0.7rem;
+  background: #e6effc;
+  border-left: 0.2rem solid #355e91;
+}
+@media (max-width: 600px) {
+  .choice-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+.retained-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  padding: 0.8rem;
+  background: #edf3fc;
+  border: 1px solid #b7c9e1;
+  border-radius: 0.4rem;
+}
+.retained-choices dt {
+  font-weight: 650;
+}
+.retained-choices dd {
+  margin: 0 0 0.5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

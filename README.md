@@ -1,10 +1,10 @@
-# Part04 — Keep real photo bytes with offline drafts
+# Part05 — Prepare dependent form choices for offline work
 
-This standalone Node/Express + React/Vite checkpoint includes completed login and offline-shell code. Start: node-react/04-photos-start-v0.1.1 at94a6a191b3c4c8e84248b34596cd7d69e025d283. Finished local source tag: node-react/04-photos-end-v0.1.0. Independent bounded technical review passes; source delivery, article and recorded episode remain separate work. No finished video or public deployment is claimed.
+Local Node/Express + React/Vite source checkpoint, tag node-react/05-references-end-v0.1.0, with bounded independent technical revision3 PASS. Start c0af536a52bc516f5c5be6dedccf215dc9263924/tag node-react/05-references-start-v0.1.0 includes complete login, public offline shell and committed text/photo drafts. Final source/tag and technical review are separate from delivery, article and recorded-media work; no completed Part05 video or deployment is claimed.
 
-## Run it
+## Run
 
-Use Node22.19.x and npm from that runtime. From this repository root:
+Use Node22.19.x/npm, Git and Chrome. The demonstrated macOS setup assumes an installed nvm.
 
 ```sh
 nvm use
@@ -14,57 +14,39 @@ npm run build
 SEED_DEMO=1 SERVE_WEB=1 npm run start:api
 ```
 
-Open http://127.0.0.1:54260. The fictional localhost test account is Holmes / community-demo-2026. Watson uses the same demonstration password for wrong-account rejection. These are public synthetic fixtures: never reuse their passwords or expose a seeded development server publicly.
+Open http://127.0.0.1:54260 in a disposable browser profile. Fictional tester Holmes uses public synthetic password community-demo-2026. Watson uses the same demonstration password for wrong-owner checks. Never reuse these credentials or expose the seeded server publicly.
 
-Use a disposable browser profile and a separate origin when comparing checkpoints. The ignored .local directory holds the API database, session secret and test output. Do not delete useful local data to make a test pass. Browser drafts live in that browser profile's IndexedDB, not the API database.
+For online development use SEED_DEMO=1 npm run dev:api and npm run dev:web in separate terminals, then http://127.0.0.1:54261. The explicit Vite proxy keeps changeOrigin:false so Host/Origin protections agree. Development mode does not register the worker. Verify offline behavior against the actual built Node-served app.
 
-For edits, run SEED_DEMO=1 npm run dev:api and npm run dev:web in two terminals. Open http://127.0.0.1:54261. The explicit Vite proxy retains changeOrigin:false so Host matches browser Origin; keep origin/CSRF checks. Development mode does not register the worker: use the built, Node-served app for offline tests.
+## Prepare and use the lists
 
-## Try the feature
+1. Connected, wait for Ready for offline reopening on this device, then sign in. Download reference lists explicitly. The public interface's readiness does not prove that form choices have been downloaded.
+2. The protected /api/lookups response supplies version, locations with dependent room names, and categories. The client validates the shape and duplicates, strips unrelated response fields and commits only those domain values plus local owner/time metadata. It never caches session credentials or whole API responses.
+3. Location/Category stay unavailable until a committed list exists; Room depends on the chosen Location. You can still save incomplete text/photo drafts before preparing choices.
+4. Choose Community hall/Kitchen/Lighting, Save draft, disconnect genuinely and reload. The saved lists and committed draft reopen on this browser origin. Saved local workspace is not a new server authorization.
+5. Choosing a different Location clears Room as an explicit edit. Refreshing lists never silently edits the draft. If a new list removes a saved choice, the UI retains its value, labels it unavailable and asks for replacement before a later submission.
+6. The saved version/time is visible. After24hours a refresh reminder appears; cached choices still work. A device-clock mismatch gets a separate clock hint. Time/version display is not proof that choices remain valid on a server.
+7. A failed/offline/malformed/quota refresh retains the last committed lists and current dirty text. A real successful retry commits the new list and resolves its reference guidance. Checking the session must not erase a reference-refresh error.
+8. The reference write checks the original local owner and unlocked flag in the same transaction as its write. A concurrent lock cannot let a late network response update a locked workspace. Signing out hides the choices; original-owner login can reopen them. This is a single-account app rule, not encryption or protection from someone controlling the profile.
 
-1. Connected, wait for Ready for offline reopening on this device, then sign in as Holmes. The workspace identifies a server-checked session.
-2. Enter a title and notes. Typing shows Unsaved changes. Press Save draft and wait for Saved on this device: only a committed IndexedDB transaction earns that status.
-3. Set browser Network to Offline and reload. The interface and locally unlocked workspace reopen. Saved local workspace does not prove current server authorization. Last committed notes remain.
-4. Change notes offline, save and reload again. Committed changes remain. /api/session fails without a connection; private API responses never enter the shell cache.
-5. Reconnect and Check server session. A valid session is checked without replacing unsaved form text. If expired, sign in to the same account; saved drafts stay on the device.
-6. Edit the same draft in two tabs and save the first. Saving the older revision in the second fails without overwriting the first. Save separate copy preserves the second tab's text under a new ID.
-7. Sign out and lock saves dirty text first. A failed save stops sign-out and retains text. Local locking hides the workspace. Offline server logout stays pending until reconnect or Retry server sign-out succeeds. Reopening stays locked; sign in as the original account to unlock its drafts.
-8. Try Watson after Holmes claimed this workspace. The single-account edition rejects ownership transfer. Multiple-account switching is a separate planned feature.
-
-Saved drafts shows20 matching summaries at a time, search and Show more drafts. Opening a draft loads full notes. New/open actions refuse to discard dirty edits: save first. Native page-leaving warnings are reminders, not backups.
-
-## Persistence and limits
-
-packages/offline-core/storage.js stores drafts and compact summaries in IndexedDB. change() writes both atomically and resolves on transaction completion, not individual request success. Save errors retain dirty text and allow retry. After a quota error, keep the page open and copy text before clearing data or leaving.
-
-engine.js separates local save status from server-session status. The stored original owner and local lock associate work with an account; they are not a password, token, encryption or a security boundary against someone controlling the browser profile. Login/logout serialize across tabs using Web Locks, with an IndexedDB lease fallback. Revision checks stop stale overwrites. A tab observing another tab's lock attempts a separate emergency copy of dirty text before hiding; a failure keeps the text visible with a warning.
-
-The public-only generated worker excludes /api, /api/*, other origins and non-GET requests. Updates wait for existing clients, then remove only older shell caches; this does not delete IndexedDB drafts. The manifest and192/512 icons support installation on HTTPS or localhost where available. Browser installation menus and storage lifetimes vary.
-
-This feature stores text and photo bytes locally: no uploads, dependent dropdown caching, submission queue or background retries yet. Clearing browser data, eviction or losing the device can remove local-only drafts. This is not public hosting or physical-phone/Safari certification.
-
-## Verify it
+## Verify
 
 ```sh
-npm test
-npm run test:browser
-npm run test:browser:shell
-npm run test:browser:storage
+npm run test:browser:references
 npm run test:browser:photos
+npm run test:browser
+npm run test:browser:storage
+npm run test:browser:shell
 ```
 
-Install Chrome first, or use PWA_BROWSER=chromium with Playwright Chromium installed. Tests use temporary origins/databases; they do not clear ordinary app data. They build the real app, run Chrome390/1440 and write ignored .local/draft-proof and .local/shell-proof evidence. The shell suite rebuilds a version to check waiting updates and missing-asset recovery.
+These are actual isolated temporary API/browser/database journeys at390/1440, not physical-phone/Safari certification. The reference suite covers offline dependent choices and parent reset, explicit incomplete draft saves, failed refresh/malformed data/quota retry, stale timestamps, removed-choice preservation, no reference payload in compact draft summaries, concurrent logout during download and wrong-account isolation. Other suites retain the earlier photo/draft/storage/shell boundaries. Test output lives under ignored .local.
 
-Draft checks cover committed reload, offline saves, dirty text during session checks, quota rejection, request success followed by abort, stale-tab conflict/copy, logout preservation/locking and wrong-account rejection. The storage suite also checks a transient database-opening denial with retry and existing notes preserved, a blocked version1 upgrade followed by close/retry, and a continuing denial without a false Saved status. The earlier Part03 technical review covers the text-only base. This photo revision needs its own independent review; video, deployment and owner review are separate.
+Lists are keyed in records and intentionally omitted from record_summaries; draft-list refreshes do not clone all lookup payloads. The API fixture is static and versioned, with at most500locations and100rooms/categories in the accepted client shape. This is not arbitrary-scale or hostile-response-memory certification. Saved lists may become outdated; later form submission must be checked by the server again.
 
-One planned product contains every approved edition, including separate full-stack Next.js and C# Razor Pages. Public code does not require a separate starter purchase. Pricing, licensing, publication and deployment remain separate decisions.
+## Storage and image boundaries
 
-## Add, save and reopen photos
+Explicit Save commits text and actual photo bytes together. Selection/removal is unsaved until transaction completion. The app accepts four JPEG/PNG/WebP photos,2MiB each,6MiB total,12MP each after decode. It does not resize, strip metadata, support HEIC/camera matrices, encrypt data or upload forms. Original bytes can retain metadata.
 
-Choose Add photos in the inspection form. JPEG, PNG and WebP are supported, at most four images, 2 MiB each, 6 MiB total and12 megapixels each. File bytes are checked against their declared type, then decoded; a filename or accept attribute alone is not validation. HEIC/SVG and unsupported or corrupt files show an error. A mixed valid/invalid selection is rejected together. This client-side check does not replace server-side image validation when uploads are added.
+Public shell Cache Storage and browser IndexedDB are different. APIs remain network-only; reference data is explicitly stored by the application rather than added to the worker cache. Updates must preserve IndexedDB. The ignored API SQLite/session secret is also separate from browser drafts. Never clear useful data to make a test pass. Local save is not an external backup or proof of server delivery. Multi-account switching, later queue/retry features and other editions remain separate work in the single planned collection.
 
-A preview is unsaved until Save draft completes. The same transaction commits the fields and actual image ArrayBuffers. Reload offline after saving: a new temporary Blob URL is created from those saved bytes. A Blob URL is only a preview address; it is not the persisted image. Removing a photo is also an unsaved edit until Save draft; reload before saving restores the last committed attachment set. URLs are revoked when previews are removed/replaced/unmounted.
-
-Quota/abort/conflict errors retain the editor's text and photo bytes. An older tab cannot overwrite a newer photo set; Save separate copy preserves both. Summary metadata lists photo sizes without loading their bytes. Original bytes and metadata are preserved; there is no automatic resize, EXIF stripping, cloud backup or upload in this feature.
-
-The photo browser suite checks real image decoding, SHA256 of committed ArrayBuffers through offline reload, quota failure/retry, explicit removal commit, Blob URL cleanup, count/file/total/pixel limits, corrupt/unsupported/mismatched images, atomic selection rejection and stale-tab separate-copy. It uses committed synthetic PNG fixtures, temporary API databases and isolated Chrome390/1440 contexts. Device camera behavior and other browsers still need separate verification.
+Independent review caught and corrected a false server-verified label after401, hidden retained values when lists are missing, a stale render clock producing a false warning, and obsolete reference guidance after another tab refreshed. The sign-in legend now distinguishes verifying a server session from unlocking a local workspace. Readable wrapping values supplement disabled controls on narrow screens. The actual reference command runs base16 plus recovery9 checks at both viewport widths; inherited photo/draft/storage/shell checks also pass. These remain bounded automated checks, not owner approval or whole-product completion.

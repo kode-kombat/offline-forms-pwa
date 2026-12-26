@@ -122,3 +122,35 @@ function summary(row) {
       }
     : row;
 }
+
+// Reference payloads never enter record_summaries or force draft-list binary reads.
+export async function putReferenceSet(ownerId, value) {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('records', 'readwrite'),
+      store = tx.objectStore('records');
+    let failure;
+    const owner = store.get('device-owner');
+    owner.onsuccess = () => {
+      try {
+        if (
+          owner.result?.user?.id !== ownerId ||
+          owner.result.locked ||
+          value.ownerId !== ownerId ||
+          value.id !== 'refs:' + ownerId ||
+          value.kind !== 'references'
+        )
+          throw Error(
+            'This workspace was locked or changed account. Sign in to its original account before updating lists.'
+          );
+        store.put(value);
+      } catch (error) {
+        failure = error;
+        tx.abort();
+      }
+    };
+    tx.oncomplete = () => resolve(value);
+    tx.onabort = tx.onerror = () =>
+      reject(failure || tx.error || Error('Reference lists were not saved.'));
+  });
+}
