@@ -1,3 +1,5 @@
+> Corrected checkpoint: `node-react/10-deploy-end-v0.1.1`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
+
 # Part10 — Run, restart and recover the Node/React PWA
 
 Complete Node22.19/Express5 + React19/Vite8 source includes earlier login, offline shell, local text/photo drafts, protected dependent lists, immutable outbox, retries, manual dashboard and session recovery. Previous episodes and purchases are optional. One original local account; account switching belongs to the same planned collection and remains separate implementation work.
