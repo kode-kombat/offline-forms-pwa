@@ -97,6 +97,18 @@ async function savedDrafts(page) {
               await page.getByRole('button', { name: 'Open ' + title, exact: true }).waitFor();
               if (title === 'Draft A') await page.getByRole('button', { name: 'New draft', exact: true }).click();
             }
+            // Observe actual controlled-value assignments without changing their behavior.
+            await page.evaluate(() => {
+              const element = document.querySelector('#draft-notes');
+              const descriptor = Object.getOwnPropertyDescriptor(element, 'value') ||
+                Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+              window.navigationValues = [element.value];
+              Object.defineProperty(element, 'value', {
+                configurable: true,
+                get() { return descriptor.get.call(this); },
+                set(value) { window.navigationValues.push(value); descriptor.set.call(this, value); }
+              });
+            });
             await hold(page, scenario === 'locked-owner' ? 'lock' : scenario === 'changed-owner' ? 'change' : null);
             await page.getByRole('button', { name: 'Open Draft A', exact: true }).click();
             const notes = page.getByLabel('Notes', { exact: true });
@@ -112,8 +124,11 @@ async function savedDrafts(page) {
             }
             assert.equal(await notes.inputValue(), 'Draft B saved notes');
             await page.evaluate(() => window.navigationHold = false);
-            await page.waitForFunction(() => !document.querySelector('#draft-notes')?.disabled);
             if (scenario === 'editor-and-actions') {
+              await page.waitForFunction(() => {
+                const element = document.querySelector('#draft-notes');
+                return element && !element.disabled;
+              });
               await page.waitForFunction(() => document.querySelector('#draft-notes')?.value === 'Draft A saved notes');
               await notes.fill('New text after Open completes');
               await page.getByRole('button', { name: 'Open Draft B', exact: true }).click();
@@ -125,8 +140,29 @@ async function savedDrafts(page) {
               assert(rows.some((form) => form.title === 'Draft A' && form.notes === 'New text after Open completes'));
               assert(rows.some((form) => form.title === 'Draft B' && form.notes === 'Draft B saved notes'));
             } else {
-              await page.getByText('Draft unavailable for this account.', { exact: true }).waitFor();
-              assert.equal(await notes.inputValue(), 'Draft B saved notes', 'Owner transition must reject the pending result');
+              await page.waitForFunction(() => {
+                const element = document.querySelector('#draft-notes');
+                if (element)
+                  return !element.disabled && document.body.textContent.includes('Draft unavailable for this account.');
+                // Reconciliation is allowed to close an account that became locked/unavailable.
+                return [...document.querySelectorAll('button')].some(button => button.textContent === 'Sign in');
+              });
+              const observed = await page.evaluate(() => window.navigationValues);
+              assert(!observed.includes('Draft A saved notes'), 'The rejected Open must never apply A, even before reconciliation hides the editor');
+              const view = await page.evaluate(() => {
+                const element = document.querySelector('#draft-notes');
+                return {
+                  notes: element ? element.value : null,
+                  login: [...document.querySelectorAll('button')].some(button => button.textContent === 'Sign in')
+                };
+              });
+              if (view.notes !== null)
+                assert.equal(view.notes, 'Draft B saved notes', 'Existing B remains if the account is still displayed');
+              else
+                assert(view.login, 'A reconciled locked account must require login');
+              const rows = await savedDrafts(page);
+              assert(rows.some(form => form.title === 'Draft A' && form.notes === 'Draft A saved notes'));
+              assert(rows.some(form => form.title === 'Draft B' && form.notes === 'Draft B saved notes'));
             }
             const result = { width, scenario, pendingEditorDisabled: true, assertionsPassed: true };
             results.push(result);
