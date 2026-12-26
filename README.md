@@ -1,6 +1,8 @@
+> Corrected checkpoint: `node-react/05-references-end-v0.1.1`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
+
 # Part05 — Prepare dependent form choices for offline work
 
-Local Node/Express + React/Vite source checkpoint, tag node-react/05-references-end-v0.1.0, with bounded independent technical revision3 PASS. Start c0af536a52bc516f5c5be6dedccf215dc9263924/tag node-react/05-references-start-v0.1.0 includes complete login, public offline shell and committed text/photo drafts. Final source/tag and technical review are separate from delivery, article and recorded-media work; no completed Part05 video or deployment is claimed.
+Local Node/Express + React/Vite source checkpoint, tag node-react/05-references-end-v0.1.1, with bounded independent technical revision3 PASS. Start c0af536a52bc516f5c5be6dedccf215dc9263924/tag node-react/05-references-start-v0.1.1 includes complete login, public offline shell and committed text/photo drafts. Final source/tag and technical review are separate from delivery, article and recorded-media work; no completed Part05 video or deployment is claimed.
 
 ## Run
 
