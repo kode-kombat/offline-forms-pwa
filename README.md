@@ -1,12 +1,10 @@
-# Part02 — Installable shell and offline reopening
+# Part03 — Save and reopen drafts offline
 
-This end checkpoint builds on the complete Part01 Node/React authentication source. Start: node-react/02-shell-start-v0.1.0 at c473079250b4ac31e17ef7466d84d5b826407c10.
+This standalone Node/Express + React/Vite checkpoint includes completed login and offline-shell code. Start: node-react/03-drafts-start-v0.1.0 at95607433248c46bfdf3bb4816663ebe745790775. Finished feature tag: node-react/03-drafts-end-v0.1.0. The supplied checkpoint manifest records its exact commit.
 
-## Persistent login from Part01
+## Run it
 
-This checkpoint includes the completed Node/React login feature and adds the offline app shell. Drafts, photo storage and submission queues are not yet implemented.
-
-From this repository root, using Node22.19.x:
+Use Node22.19.x and npm from that runtime. From this repository root:
 
 ```sh
 nvm use
@@ -16,32 +14,46 @@ npm run build
 SEED_DEMO=1 SERVE_WEB=1 npm run start:api
 ```
 
-Open http://127.0.0.1:54260. Sign in with the published synthetic localhost fixture Holmes / community-demo-2026. Do not reuse it for real accounts or expose the seeded development app publicly.
+Open http://127.0.0.1:54260. The fictional localhost test account is Holmes / community-demo-2026. Watson uses the same demonstration password for wrong-account rejection. These are public synthetic fixtures: never reuse their passwords or expose a seeded development server publicly.
 
-1. Before login, Check protected endpoint displays401.
-2. Sign in. Check session shows the server's authenticated user; Check protected endpoint returns200.
-3. Reload the page and verify the same server session restores the UI.
-4. Sign out; Check session shows user:null and protected data returns401 again.
-5. Stop/restart the Node process using the same .local folder/secret; an unexpired existing session remains valid. Use a separate browser profile when comparing start/end editions.
+Use a disposable browser profile and a separate origin when comparing checkpoints. The ignored .local directory holds the API database, session secret and test output. Do not delete useful local data to make a test pass. Browser drafts live in that browser profile's IndexedDB, not the API database.
 
-The displayed response is actual API output; cookie/CSRF values are deliberately omitted. Auth uses established express-session and csrf-sync, persistent SQLite sessions, session-ID regeneration after login, HttpOnly/SameSite cookies and a sign-in limiter. Password verification uses Node scrypt. The cookie is an opaque signed session identifier, not browser-stored authorization or the password.
+For edits, run SEED_DEMO=1 npm run dev:api and npm run dev:web in two terminals. Open http://127.0.0.1:54261. The explicit Vite proxy retains changeOrigin:false so Host matches browser Origin; keep origin/CSRF checks. Development mode does not register the worker: use the built, Node-served app for offline tests.
 
-Relevant files: apps/node-api/src/app.mjs (middleware/routes), database.mjs (users/session store), server.mjs (private local secret and server); apps/react-web/src/main.jsx (actual form and response checks). npm test covers API/CSRF/owner-independent persistence boundaries. Client and server are separate real applications; Vite dev mode can run in a second terminal for code edits, or the built app can be served by Node for the single-origin demonstration.
+## Try the feature
 
-.local contains private generated secret, database and sessions; excluded from Git. Do not delete it to debug useful data. This is an offline interface with online server authentication, not offline authorization, a production deployment/security certification or a finished collection. Follow the later project guides before production.
+1. Connected, wait for Ready for offline reopening on this device, then sign in as Holmes. The workspace identifies a server-checked session.
+2. Enter a title and notes. Typing shows Unsaved changes. Press Save draft and wait for Saved on this device: only a committed IndexedDB transaction earns that status.
+3. Set browser Network to Offline and reload. The interface and locally unlocked workspace reopen. Saved local workspace does not prove current server authorization. Last committed notes remain.
+4. Change notes offline, save and reload again. Committed changes remain. /api/session fails without a connection; private API responses never enter the shell cache.
+5. Reconnect and Check server session. A valid session is checked without replacing unsaved form text. If expired, sign in to the same account; saved drafts stay on the device.
+6. Edit the same draft in two tabs and save the first. Saving the older revision in the second fails without overwriting the first. Save separate copy preserves the second tab's text under a new ID.
+7. Sign out and lock saves dirty text first. A failed save stops sign-out and retains text. Local locking hides the workspace. Offline server logout stays pending until reconnect or Retry server sign-out succeeds. Reopening stays locked; sign in as the original account to unlock its drafts.
+8. Try Watson after Holmes claimed this workspace. The single-account edition rejects ownership transfer. Multiple-account switching is a separate planned feature.
 
-## Develop through Vite
+Saved drafts shows20 matching summaries at a time, search and Show more drafts. Opening a draft loads full notes. New/open actions refuse to discard dirty edits: save first. Native page-leaving warnings are reminders, not backups.
 
-Terminal1: `SEED_DEMO=1 npm run dev:api`. Terminal2: `npm run dev:web`. Open http://127.0.0.1:54261. Use Node22.19 in each terminal. The explicit proxy keeps `changeOrigin:false` so the forwarded Host agrees with the browser Origin. Vite string shorthand rewrites Host, which causes the server origin check to reject sign-in. Keep origin/CSRF validation enabled. The built Node-served app uses54260 without this development proxy.
+## Persistence and limits
 
-## Verify this feature in the built app
+packages/offline-core/storage.js stores drafts and compact summaries in IndexedDB. change() writes both atomically and resolves on transaction completion, not individual request success. Save errors retain dirty text and allow retry. After a quota error, keep the page open and copy text before clearing data or leaving.
 
-Run `npm ci`, `npm test`, `npm run build`, then `SEED_DEMO=1 SERVE_WEB=1 npm run start:api`. Open http://127.0.0.1:54260 while online. Wait for **Ready for offline reopening on this device**. Set browser network mode to Offline and reload: the real React interface must reopen, while `/api/session` and protected requests must fail without cached responses. Reconnect and use Check session to recover the server identity.
+engine.js separates local save status from server-session status. The stored original owner and local lock associate work with an account; they are not a password, token, encryption or a security boundary against someone controlling the browser profile. Login/logout serialize across tabs using Web Locks, with an IndexedDB lease fallback. Revision checks stop stale overwrites. A tab observing another tab's lock attempts a separate emergency copy of dirty text before hiding; a failure keeps the text visible with a warning.
 
-The install manifest and192/512 icons support browser installation on HTTPS or localhost; a physical-phone install is not certified by desktop emulation. Vite development intentionally does not register the worker. Use an isolated origin/profile for checkpoint tests; do not mix editions on the same origin without preserving or deliberately clearing their prior local data.
+The public-only generated worker excludes /api, /api/*, other origins and non-GET requests. Updates wait for existing clients, then remove only older shell caches; this does not delete IndexedDB drafts. The manifest and192/512 icons support installation on HTTPS or localhost where available. Browser installation menus and storage lifetimes vary.
 
-The generated worker precaches only the public build shell and fingerprinted assets. It never caches `/api` or `/api/*`, non-GET or cross-origin requests. Changed builds use a new cache fingerprint. No skipWaiting: an update waits for existing tabs to close before activation removes older shell caches. Shell updates do not implement form or photo persistence.
+This feature stores text drafts only: no uploads, photos, dependent dropdown caching, submission queue or background retries yet. Clearing browser data, eviction or losing the device can remove local-only drafts. This is not public hosting or physical-phone/Safari certification.
 
-## Automated browser proof
+## Verify it
 
-`npm run test:browser` builds and runs isolated Chrome sessions at390/1440 pixels, actual offline reload/API failure/reconnect/logout, a two-tab waiting update, cache cleanup after tabs close, and a failed initial precache. Install Chrome first, or use `PWA_BROWSER=chromium` with Playwright Chromium installed. Evidence is written under ignored `.local/shell-proof`. Tests use their own random port/database; they do not clear your ordinary local app data. They rebuild the checkpoint bundle to exercise a genuine version change.
+```sh
+npm test
+npm run test:browser
+npm run test:browser:shell
+npm run test:browser:storage
+```
+
+Install Chrome first, or use PWA_BROWSER=chromium with Playwright Chromium installed. Tests use temporary origins/databases; they do not clear ordinary app data. They build the real app, run Chrome390/1440 and write ignored .local/draft-proof and .local/shell-proof evidence. The shell suite rebuilds a version to check waiting updates and missing-asset recovery.
+
+Draft checks cover committed reload, offline saves, dirty text during session checks, quota rejection, request success followed by abort, stale-tab conflict/copy, logout preservation/locking and wrong-account rejection. The storage suite also checks a transient database-opening denial with retry and existing notes preserved, a blocked version1 upgrade followed by close/retry, and a continuing denial without a false Saved status. Independent technical revision2 passes the bounded source behavior; video, public deployment and owner review are separate.
+
+One planned product contains every approved edition, including separate full-stack Next.js and C# Razor Pages. Public code does not require a separate starter purchase. Pricing, licensing, publication and deployment remain separate decisions.

@@ -127,3 +127,41 @@ pre:focus-visible {
     font-size: 18px;
   }
 }
+textarea {
+  width: 100%;
+  font: inherit;
+  resize: vertical;
+  min-height: 140px;
+  border: 1px solid #91a6c3;
+  padding: 10px;
+  border-radius: 7px;
+}
+textarea:focus-visible {
+  outline: 3px solid #bf7819;
+  outline-offset: 3px;
+}
+.drafts {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.drafts li {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid #cbd7e7;
+  padding-top: 16px;
+  overflow-wrap: anywhere;
+}
+.drafts li span {
+  font-size: 14px;
+  color: #506682;
+}
+.drafts li button {
+  justify-self: start;
+  max-width: 100%;
+  text-align: left;
+}
+.save-state {
+  font-weight: 700;
+}

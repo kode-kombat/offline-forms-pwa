@@ -1,172 +1,235 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import './style.css';
+import { Fieldnotes } from '@fieldnotes/offline-core';
 import { OfflineShell } from './offline-shell.jsx';
+import './style.css';
 
-let csrfToken;
-async function api(route, body, retry = true) {
-  const response = await fetch('/api/' + route, {
-    method: body === undefined ? 'GET' : 'POST',
-    credentials: 'same-origin',
-    cache: 'no-store',
-    headers:
-      body === undefined
-        ? {}
-        : { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
-    body: body === undefined ? undefined : JSON.stringify(body)
-  });
-  const data = await response.json();
-  if (data.csrfToken) csrfToken = data.csrfToken;
-  if (!response.ok) {
-    if (data.error?.code === 'csrf' && retry) {
-      await api('session');
-      return api(route, body, false);
-    }
-    throw Error(data.error?.message || 'Request failed.');
-  }
-  return data;
-}
+const engine = new Fieldnotes();
+const run = (task) => engine.safe(task);
 function App() {
-  const [user, setUser] = useState(null),
-    [ready, setReady] = useState(false),
-    [busy, setBusy] = useState(false),
-    [notice, setNotice] = useState(''),
-    [observed, setObserved] = useState(null);
-  async function checkSession() {
-    const data = await api('session');
-    setUser(data.user);
-    setObserved({ path: '/api/session', status: 200, body: { user: data.user } });
-  }
-  async function run(task) {
-    setBusy(true);
-    setNotice('');
-    try {
-      await task();
-    } catch (error) {
-      setNotice(
-        navigator.onLine
-          ? error.message || 'Could not reach the server.'
-          : 'Offline: the interface reopened, but server identity cannot be checked. Reconnect to sign in or inspect protected data.'
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
+  const state = useSyncExternalStore(engine.subscribe, engine.getSnapshot);
+  const [search, setSearch] = useState(''),
+    [shown, setShown] = useState(20);
   useEffect(() => {
-    run(checkSession).finally(() => setReady(true));
+    engine.start();
+    return () => engine.dispose();
   }, []);
+  useEffect(() => {
+    const warn = (event) => {
+      if (state.dirty) {
+        event.preventDefault();
+        event.returnValue = '';
+      }
+    };
+    addEventListener('beforeunload', warn);
+    return () => removeEventListener('beforeunload', warn);
+  }, [state.dirty]);
+  const rows = state.records.filter((row) =>
+    (row.form.title || '').toLowerCase().includes(search.toLowerCase())
+  );
   return (
     <main>
-      <p className="eyebrow">FIELDNOTES / PART02 / NODE + REACT</p>
-      <h1>Keep your login after reload.</h1>
+      <p className="eyebrow">FIELDNOTES / PART03 / NODE + REACT</p>
+      <h1>Save a draft on this device.</h1>
       <p className="intro">
-        The browser sends its session cookie. The Node server checks the saved session
-        before trusting the request.
+        A local save is complete only after the browser commits it. This checkpoint does
+        not upload forms to a server.
       </p>
       <OfflineShell />
-      <div role="status">{notice}</div>
-      {!ready ? (
-        <p>Checking the server session…</p>
-      ) : user ? (
-        <section className="panel">
-          <h2>Signed in as {user.name}</h2>
-          <p>
-            Reload this page, then inspect the response below. A saved name in browser
-            storage cannot authorize a server request.
-          </p>
-          <button
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                await api('logout', {});
-                await checkSession();
-                setNotice('Signed out. The server session is revoked.');
-              })
-            }
-          >
-            Sign out
-          </button>
-        </section>
+      {!state.draft && <div role="status">{state.notice}</div>}
+      {!state.ready ? (
+        <p>Opening your workspace…</p>
       ) : (
-        <form
-          className="panel"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const form = e.currentTarget,
-              data = new FormData(form);
-            run(async () => {
-              await api('session');
-              const result = await api('login', {
-                username: data.get('username'),
-                password: data.get('password')
-              });
-              setUser(result.user);
-              form.reset();
-              await checkSession();
-              setNotice('Signed in. Reload to check session persistence.');
-            });
-          }}
-        >
-          <fieldset disabled={busy}>
-            <legend>Sign in</legend>
-            <label>
-              Username
-              <input name="username" autoComplete="username" required />
-            </label>
-            <label>
-              Password
-              <input
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-              />
-            </label>
-            <button type="submit">Sign in</button>
-          </fieldset>
-          <p className="hint">
-            Synthetic localhost fixture: Holmes / community-demo-2026
-          </p>
-        </form>
+        <>
+          {state.storageError && (
+            <button
+              className="secondary"
+              onClick={() => run(() => engine.start())}
+              disabled={state.busy}
+            >
+              Retry opening workspace
+            </button>
+          )}
+          {(!state.user || state.needsLogin) && (
+            <form
+              className="panel"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = event.currentTarget,
+                  fields = new FormData(form);
+                run(async () => {
+                  await engine.login(fields.get('username'), fields.get('password'));
+                  form.reset();
+                });
+              }}
+            >
+              <fieldset disabled={state.busy}>
+                <legend>Sign in to unlock saved work</legend>
+                <label>
+                  Username
+                  <input name="username" autoComplete="username" required />
+                </label>
+                <label>
+                  Password
+                  <input
+                    name="password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                  />
+                </label>
+                <button type="submit">Sign in</button>
+              </fieldset>
+              <p className="hint">
+                Synthetic localhost fixture: Holmes / community-demo-2026. This
+                single-account workspace keeps its original owner.
+              </p>
+              {state.logoutPending && (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={state.busy}
+                  onClick={() => run(() => engine.flushLogout())}
+                >
+                  Retry server sign-out
+                </button>
+              )}
+            </form>
+          )}
+          {state.user && (
+            <>
+              <section className="panel" aria-labelledby="workspace-title">
+                <h2 id="workspace-title">
+                  {state.needsLogin
+                    ? 'Saved local workspace'
+                    : 'Server session checked'}
+                  : {state.user.name}
+                </h2>
+                <p>
+                  {state.needsLogin
+                    ? 'Local access is not server authorization. Your unlocked workspace can keep local drafts while disconnected.'
+                    : 'This page checked the server session. Local drafts still stay on this device.'}
+                </p>
+                <div className="actions">
+                  <button
+                    className="secondary"
+                    disabled={state.busy}
+                    onClick={() => run(() => engine.checkSession())}
+                  >
+                    Check server session
+                  </button>
+                  <button
+                    className="secondary"
+                    disabled={state.busy}
+                    onClick={() => run(() => engine.logout())}
+                  >
+                    Sign out and lock
+                  </button>
+                </div>
+              </section>
+              {state.draft && (
+                <form
+                  className="panel"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    run(() => engine.saveDraft());
+                  }}
+                >
+                  <fieldset disabled={state.busy}>
+                    <legend>Inspection draft</legend>
+                    <label>
+                      Title
+                      <input
+                        name="title"
+                        value={state.draft.form.title}
+                        maxLength={120}
+                        onChange={(event) => engine.edit('title', event.target.value)}
+                      />
+                    </label>
+                    <label htmlFor="draft-notes">Notes</label>
+                    <textarea
+                      id="draft-notes"
+                      name="notes"
+                      rows="5"
+                      value={state.draft.form.notes}
+                      maxLength={6000}
+                      onChange={(event) => engine.edit('notes', event.target.value)}
+                    />
+                    <div className="actions">
+                      <button type="submit">Save draft</button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => run(() => engine.saveCopy())}
+                      >
+                        Save separate copy
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => run(() => engine.newDraft())}
+                      >
+                        New draft
+                      </button>
+                    </div>
+                  </fieldset>
+                  <p role="status" aria-live="polite" className="save-state">
+                    {state.saveStatus}
+                  </p>
+                  <div role="status">{state.notice}</div>
+                  <p className="hint">
+                    Typing alone is not a completed save. Keep this page open after a
+                    save error and copy your text before leaving. Browser leaving
+                    warnings are not a backup.
+                  </p>
+                </form>
+              )}
+              <section className="panel" aria-labelledby="drafts-title">
+                <h2 id="drafts-title">Saved drafts</h2>
+                <label>
+                  Find a saved draft
+                  <input
+                    value={search}
+                    onChange={(event) => {
+                      setSearch(event.target.value);
+                      setShown(20);
+                    }}
+                  />
+                </label>
+                <p>
+                  {rows.length} matching drafts · {Math.min(shown, rows.length)} shown
+                </p>
+                <ul className="drafts">
+                  {rows.slice(0, shown).map((row) => (
+                    <li key={row.id}>
+                      <strong>{row.form.title || 'Untitled draft'}</strong>
+                      <span>Saved {new Date(row.updated).toLocaleString()}</span>
+                      <button
+                        className="secondary"
+                        disabled={state.busy}
+                        onClick={() => run(() => engine.openDraft(row.id))}
+                      >
+                        Open {row.form.title || 'untitled draft'}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {shown < rows.length && (
+                  <button
+                    className="secondary"
+                    onClick={() => setShown((value) => value + 20)}
+                  >
+                    Show more drafts
+                  </button>
+                )}
+              </section>
+            </>
+          )}
+        </>
       )}
-      <section className="panel result">
-        <h2>Inspect the actual server response</h2>
-        <div className="actions">
-          <button disabled={busy} onClick={() => run(checkSession)}>
-            Check session
-          </button>
-          <button
-            className="secondary"
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                const response = await fetch('/api/lookups', {
-                  credentials: 'same-origin',
-                  cache: 'no-store'
-                });
-                setObserved({
-                  path: '/api/lookups',
-                  status: response.status,
-                  body: await response.json()
-                });
-              })
-            }
-          >
-            Check protected endpoint
-          </button>
-        </div>
-        <pre tabIndex="0" aria-label="Actual API response">
-          {observed ? JSON.stringify(observed, null, 2) : 'No response inspected yet.'}
-        </pre>
-        <p className="hint">
-          Cookie and CSRF values are omitted from this display. Protected data
-          returns401 after sign-out.
-        </p>
-      </section>
       <aside>
-        This checkpoint adds an installable offline interface. Saved form drafts, photo
-        bytes and submission retries are later features. Offline reopening does not
-        authenticate a server request.
+        Clearing browser data can remove local-only drafts. Photo attachments and server
+        delivery are later features.
       </aside>
     </main>
   );
