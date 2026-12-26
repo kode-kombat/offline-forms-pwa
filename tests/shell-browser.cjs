@@ -225,6 +225,10 @@ async function until(fn, label) {
       icon = path.join(root, 'apps/react-web/dist/icon-512.png'),
       saved = fs.readFileSync(icon);
     fs.unlinkSync(icon);
+    assert(
+      (await fetch(origin + '/icon-512.png')).status === 404,
+      'Missing install icon must return404, never the HTML shell'
+    );
     try {
       const page = await broken.newPage();
       await page.goto(origin);
