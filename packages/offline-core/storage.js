@@ -63,7 +63,7 @@ export async function read(id) {
     q.onerror = () => reject(q.error);
   });
 }
-export async function change(id, update, ownerId = null) {
+export async function change(id, update, ownerId = null, requireAutomatic = false) {
   const db = await database();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(['records', 'record_summaries'], 'readwrite'),
@@ -87,7 +87,22 @@ export async function change(id, update, ownerId = null) {
         }
       };
     };
-    if (ownerId === null) loadRecord();
+    const loadAllowed = () => {
+      if (!requireAutomatic) return loadRecord();
+      const preferences = store.get('sync-settings:' + ownerId);
+      preferences.onsuccess = () => {
+        const saved = preferences.result;
+        if (
+          !saved ||
+          (saved.kind === 'sync-settings' &&
+            saved.ownerId === ownerId &&
+            saved.enabled === true)
+        )
+          loadRecord();
+        // A paused or malformed preference does not acquire a send lease.
+      };
+    };
+    if (ownerId === null) loadAllowed();
     else {
       const ownerRequest = store.get('device-owner');
       ownerRequest.onsuccess = () => {
@@ -96,7 +111,7 @@ export async function change(id, update, ownerId = null) {
             'This saved workspace is locked. Sign in to its account before saving.'
           );
           tx.abort();
-        } else loadRecord();
+        } else loadAllowed();
       };
     }
     tx.oncomplete = () => resolve(value);

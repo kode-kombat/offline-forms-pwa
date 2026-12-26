@@ -69,12 +69,12 @@ function App() {
   );
   return (
     <main>
-      <p className="eyebrow">FIELDNOTES / PART06 / NODE + REACT</p>
-      <h1>Queue once. Retry the same snapshot.</h1>
+      <p className="eyebrow">FIELDNOTES / PART07 / NODE + REACT</p>
+      <h1>Retries that survive reopening.</h1>
       <p className="intro">
         Download reference lists while connected, then choose a location, room and
         category offline. Freeze an explicit form and photo snapshot in the outbox, then
-        send it manually while connected. Automatic retries come later.
+        retry it while this app can run. Pause automatic sync whenever needed.
       </p>
       <OfflineShell />
       {!state.draft && <div role="status">{state.notice}</div>}
@@ -171,6 +171,36 @@ function App() {
                     Sign out and lock
                   </button>
                 </div>
+              </section>
+              <section className="panel" aria-labelledby="sync-title">
+                <h2 id="sync-title">Automatic delivery</h2>
+                <label className="check-label">
+                  <input
+                    type="checkbox"
+                    checked={state.syncEnabled}
+                    disabled={state.busy}
+                    onChange={(event) =>
+                      run(() => engine.setAutomatic(event.target.checked))
+                    }
+                  />
+                  Automatic sync while this app is open
+                </label>
+                <p role="status" className="hint" data-sync-status>
+                  {state.syncStatus}
+                </p>
+                <p role="status" className="hint" data-sync-preference>
+                  {state.syncPreferenceStatus}
+                </p>
+                {state.deliveryBusy && (
+                  <p role="status">
+                    Sending a frozen snapshot. You can keep editing this draft.
+                  </p>
+                )}
+                <p className="hint">
+                  Retry deadlines are saved on this device. Pausing prevents the next
+                  automatic attempt; an in-flight send may finish. Phones and browsers
+                  may suspend this app, so closed-app delivery timing is not guaranteed.
+                </p>
               </section>
               <section className="panel" aria-labelledby="reference-title">
                 <h2 id="reference-title">Prepare offline choices</h2>
@@ -407,9 +437,9 @@ function App() {
               <section className="panel" aria-labelledby="outbox-title">
                 <h2 id="outbox-title">Outbox</h2>
                 <p>
-                  Queued snapshots are immutable. Sending is manual in this checkpoint.
-                  A lost response can be retried with the same operation ID. Sent means
-                  a server receipt also committed locally.
+                  Queued snapshots are immutable. Automatic retries use saved deadlines
+                  while this app can run. A lost response can be retried with the same
+                  operation ID. Sent means a server receipt also committed locally.
                 </p>
                 <p>
                   {state.outbox.length} snapshots ·{' '}
@@ -424,19 +454,28 @@ function App() {
                         attempts
                       </span>
                       <span className="hint">Operation ID: {row.operationId}</span>
+                      {row.status === 'queued' && (
+                        <span className="hint" data-next-attempt>
+                          {row.nextAttemptAt > 0
+                            ? 'Next eligible automatic attempt: ' +
+                              new Date(row.nextAttemptAt).toLocaleString()
+                            : 'Ready for a connected send.'}
+                        </span>
+                      )}
                       {row.receipt && <span>Server receipt: {row.receipt}</span>}
                       {row.error && <p role="status">{row.error.message}</p>}
                       {row.status === 'sending' && (
                         <p className="hint">
-                          If delivery was interrupted, retry after the two-minute local
-                          lease expires. The same ID prevents another server record.
+                          After an interrupted view, the same snapshot can retry after
+                          its local lease expires. The same ID prevents another server
+                          record.
                         </p>
                       )}
                       <div className="actions">
                         {row.status !== 'sent' && row.status !== 'blocked' && (
                           <button
                             type="button"
-                            disabled={state.busy}
+                            disabled={state.busy || state.deliveryBusy}
                             onClick={() => run(() => engine.sendOne(row.id))}
                           >
                             Send {row.form.title}
