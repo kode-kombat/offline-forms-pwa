@@ -1,3 +1,5 @@
+> Corrected checkpoint: `node-react/08-sync-start-v0.1.1`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
+
 # Part07 — Retry frozen offline forms after reopening
 
 Node22.19/Express5 + React19/Vite8. Starts from the reviewed manual outbox0037b6f. This source adds saved retry deadlines, automatic delivery while the page can run, persisted pause/resume and Retry-After handling. The45file source passed bounded independent local technical review. Source delivery, teaching/movie, hosting and the full collection are separate checks. Other collection editions are unfinished.
