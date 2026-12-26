@@ -19,6 +19,8 @@ export class Fieldnotes {
       logoutPending: false,
       user: null,
       needsLogin: true,
+      authorityStatus: '',
+      authorityState: 'idle',
       draft: null,
       dirty: false,
       busy: false,
@@ -32,6 +34,7 @@ export class Fieldnotes {
       notice: '',
       noticeFor: null,
       noticeRecordId: null,
+      noticeCode: null,
       references: null,
       referenceStatus: 'Lists not downloaded yet.',
       outbox: [],
@@ -57,8 +60,8 @@ export class Fieldnotes {
     this.snapshot = { ...this.snapshot, ...patch };
     for (const fn of this.listeners) fn();
   }
-  notify(notice, noticeFor = 'general', noticeRecordId = null) {
-    this.set({ notice, noticeFor, noticeRecordId });
+  notify(notice, noticeFor = 'general', noticeRecordId = null, noticeCode = null) {
+    this.set({ notice, noticeFor, noticeRecordId, noticeCode });
   }
   broadcast() {
     this.channel?.postMessage({ changed: true });
@@ -70,7 +73,8 @@ export class Fieldnotes {
       this.notify(
         error.message || 'The operation did not complete.',
         error.noticeFor || 'general',
-        error.noticeRecordId || null
+        error.noticeRecordId || null,
+        error.code || null
       );
     }
   }
@@ -137,6 +141,16 @@ export class Fieldnotes {
         'connection'
       );
     if (data.csrfToken) this.csrf = data.csrfToken;
+    const mayRenew = retry && !['renew', 'login', 'logout'].includes(route);
+    if (
+      mayRenew &&
+      ((response.status === 401 && data.error?.code === 'access_expired') ||
+        (response.ok && route === 'session' && data.renewalAvailable === true))
+    ) {
+      await this.renewAuthority();
+      return this.api(route, body, false);
+    }
+
     if (!response.ok) {
       if (
         (response.status === 401 && route !== 'login') ||
@@ -161,7 +175,108 @@ export class Fieldnotes {
               : 'general'
       );
     }
+    if (
+      response.ok &&
+      route === 'session' &&
+      data.user === null &&
+      data.renewalAvailable !== true
+    )
+      this.set({
+        authorityState: 'needs-login',
+        authorityStatus:
+          'Sign in as the original account to restore server access. Saved forms remain on this device.'
+      });
     return data;
+  }
+  async renewAuthority() {
+    if (!this.renewing) {
+      const ownerId = this.snapshot.user?.id;
+      this.set({
+        authorityStatus: 'Renewing short server access…',
+        authorityState: 'renewing'
+      });
+      this.renewing = this.api('renew', {}, false)
+        .then((result) => {
+          if (!result.user?.id || (ownerId && result.user.id !== ownerId))
+            throw Object.assign(
+              Error(
+                'The server account changed. Sign in as the queued forms’ original account.'
+              ),
+              { status: 401, code: 'owner' }
+            );
+          this.set({
+            needsLogin: false,
+            authorityState: 'verified',
+            authorityStatus:
+              'Server access renewed. Original snapshots remain unchanged.'
+          });
+          return result;
+        })
+        .catch((error) => {
+          this.set({
+            needsLogin: true,
+            authorityState: 'error',
+            authorityStatus:
+              'Access could not renew: ' +
+              error.message +
+              ' Saved forms and photos remain on this device.'
+          });
+          throw error;
+        })
+        .finally(() => {
+          this.renewing = null;
+        });
+    }
+    return this.renewing;
+  }
+  async resumeOriginalAuthRows(ownerId) {
+    if (this.snapshot.user?.id !== ownerId) return;
+    for (const row of this.snapshot.outbox.filter(
+      (row) => row.ownerId === ownerId && row.status === 'auth'
+    )) {
+      await change(
+        row.id,
+        (current) => {
+          if (
+            !current ||
+            current.ownerId !== ownerId ||
+            current.kind !== 'submission' ||
+            current.status !== 'auth'
+          )
+            return undefined;
+          return {
+            ...current,
+            status: 'queued',
+            nextAttemptAt: Math.max(Date.now(), current.retryNotBefore || 0),
+            updated: Date.now(),
+            error: null,
+            history: event(
+              current,
+              'queued',
+              'Original server account verified again. The unchanged snapshot is eligible to resume.'
+            )
+          };
+        },
+        ownerId
+      );
+    }
+    await this.refresh();
+    const hinted = this.snapshot.outbox.find(
+      (row) => row.id === this.snapshot.noticeRecordId
+    );
+    if (
+      this.snapshot.noticeFor === 'outbox' &&
+      ['auth', 'owner', 'access_expired'].includes(this.snapshot.noticeCode) &&
+      hinted?.ownerId === ownerId &&
+      hinted.status === 'queued' &&
+      !hinted.error
+    )
+      this.notify(
+        'Original server account verified. This unchanged snapshot is queued; automatic delivery follows the saved preference, or use Send.',
+        'outbox',
+        hinted.id
+      );
+    this.broadcast();
   }
   async start() {
     if (this.starting) return this.starting;
@@ -248,6 +363,15 @@ export class Fieldnotes {
     await this.refresh();
     await this.loadReferences();
     await this.loadSyncSettings();
+    if (authenticated) {
+      await this.resumeOriginalAuthRows(user.id);
+      if (['error', 'needs-login'].includes(this.snapshot.authorityState))
+        this.set({
+          authorityState: 'verified',
+          authorityStatus:
+            'Original server account verified. Saved forms and photos remain available.'
+        });
+    }
     if (!active) {
       const latest = this.snapshot.records[0],
         row = latest ? await read(latest.id) : null;
@@ -310,7 +434,7 @@ export class Fieldnotes {
         try {
           await this.finishLogout();
         } catch {}
-        await this.api('session');
+        await this.api('session', undefined, false);
         const result = await this.api('login', { username, password });
         try {
           await this.enter(result.user, true);
@@ -333,6 +457,8 @@ export class Fieldnotes {
         if (owner) await put({ ...owner, locked: true, logoutPending: true });
         this.set({
           user: null,
+          authorityState: 'idle',
+          authorityStatus: '',
           references: null,
           referenceStatus: 'Lists are locked with this workspace.',
           draft: null,
@@ -366,7 +492,7 @@ export class Fieldnotes {
       return;
     }
     try {
-      await this.api('session');
+      await this.api('session', undefined, false);
       await this.api('logout', {});
       await change('device-owner', (row) =>
         row?.locked ? { ...row, logoutPending: false } : undefined
@@ -908,7 +1034,7 @@ export class Fieldnotes {
           else skipped++;
         } catch (error) {
           failed++;
-          this.deliveryNotice(error.message, id);
+          this.deliveryNotice(error.message, id, error.code || null);
           if (this.snapshot.needsLogin || this.snapshot.user?.id !== ownerId) {
             stopReason =
               'The connection or original server account needs attention: ' +
@@ -975,12 +1101,12 @@ export class Fieldnotes {
       this.set({ deliveryBusy: false });
     }
   }
-  deliveryNotice(message, id) {
+  deliveryNotice(message, id, code = null) {
     if (
       !this.snapshot.notice ||
       (this.snapshot.noticeFor === 'outbox' && this.snapshot.noticeRecordId === id)
     )
-      this.notify(message, 'outbox', id);
+      this.notify(message, 'outbox', id, code);
   }
   syncHint(message) {
     if (this.snapshot.syncStatus !== message) this.set({ syncStatus: message });
@@ -1109,7 +1235,7 @@ export class Fieldnotes {
         await this.sendOne(pending[0].id, { automatic: true });
       } catch (error) {
         if (!error.deliveryAttemptRecorded) this.storageRetryAt = Date.now() + 30000;
-        this.deliveryNotice(error.message, pending[0].id);
+        this.deliveryNotice(error.message, pending[0].id, error.code || null);
       }
     } finally {
       this.tickBusy = false;
@@ -1181,8 +1307,17 @@ export class Fieldnotes {
             ['queued', 'auth', 'blocked'].includes(row.status) &&
             row.error?.message
         );
-        if (failed && this.snapshot.notice !== failed.error.message)
-          this.notify(failed.error.message, 'outbox', failed.id);
+        if (
+          failed &&
+          (this.snapshot.notice !== failed.error.message ||
+            this.snapshot.noticeCode !== (failed.error.code || null))
+        )
+          this.notify(
+            failed.error.message,
+            'outbox',
+            failed.id,
+            failed.error.code || null
+          );
       }
     }
   }

@@ -93,15 +93,22 @@ function App() {
   );
   return (
     <main>
-      <p className="eyebrow">FIELDNOTES / PART08 / NODE + REACT</p>
-      <h1>Know what synced. Fix what did not.</h1>
+      <p className="eyebrow">FIELDNOTES / PART09 / NODE + REACT</p>
+      <h1>Sign in again. Keep every saved form.</h1>
       <p className="intro">
         Download reference lists while connected, then choose a location, room and
         category offline. Freeze an explicit form and photo snapshot in the outbox, then
         retry it while this app can run. Pause automatic sync whenever needed.
       </p>
       <OfflineShell />
-      {!state.draft && <div role="status">{state.notice}</div>}
+      <p role="status" data-session-recovery>
+        {state.authorityStatus}
+      </p>
+      {!state.draft && (
+        <div role="status" data-workspace-notice>
+          {state.notice}
+        </div>
+      )}
       {!state.ready ? (
         <p>Opening your workspace…</p>
       ) : (
@@ -561,8 +568,9 @@ function App() {
                       {row.receipt && <span>Server receipt: {row.receipt}</span>}
                       {row.status === 'auth' && (
                         <p>
-                          Sign in as this snapshot’s original account, then Send or Sync
-                          all. The saved form and photos are retained.
+                          Sign in as this snapshot’s original account. Automatic
+                          delivery resumes when enabled; otherwise use Send or Sync all.
+                          The saved form and photos are retained.
                         </p>
                       )}
                       {row.status === 'blocked' && (

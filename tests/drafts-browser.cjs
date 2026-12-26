@@ -367,10 +367,10 @@ async function saved(page) {
           /password/i.test(el.textContent)
         )
       );
-      const credentialMessage = await p.locator('main > [role=status]').innerText();
+      const credentialMessage = await p.locator('[data-workspace-notice]').innerText();
       await delay(1200);
       assert.equal(
-        await p.locator('main > [role=status]').innerText(),
+        await p.locator('[data-workspace-notice]').innerText(),
         credentialMessage
       );
       await login(p);

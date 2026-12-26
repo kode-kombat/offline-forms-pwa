@@ -1,10 +1,10 @@
-# Part08 — Understand errors and sync the original queue
+# Part09 — Renew server access and resume the original queue
 
-Node22.19/Express5 + React19/Vite8. Complete prerequisite is reviewed07 source0b29dc4. This checkpoint adds sequential manual Sync all, explicit status counts/search/filter/pagination, actionable row errors and the last ten local delivery events per snapshot. API shape remains unchanged. Six combined new browser scenario records per390/1440 and nine inherited API/math/browser commands pass. Independent bounded technical review passed after correcting scheduler/batch coordination and interrupted-summary reporting. Portable coordination regression fixtures are included; immutable source delivery, teaching/media/hosting remain separate checks. Teaching/media/hosting/other collection editions are separate and incomplete.
+Node22.19/Express5 + React19/Vite8. Complete prerequisite is reviewed08 source0698998. This checkpoint uses the established server-side session/HttpOnly cookie with a short server-checked access window (five minutes by default), CSRF-protected session renewal and original-owner auth-row resumption. It does not store bearer or refresh credentials in JavaScript, IndexedDB or the public worker. Sixteen API tests and seven authority/relogin browser scenario records per390/1440 pass locally; inherited checks and bounded independent technical review pass after resolving stale recovery guidance. Nine additional focused390px notice/security groups ship as portable regressions. Final source delivery, teaching and media remain separate. Source delivery/teaching/media/hosting/other editions remain incomplete.
 
-Sync all captures the current original-owner queue once and processes oldest queued work first, awaiting each attempt. It does not disable editing another draft. New snapshots wait for a later manual pass; automatic delivery may process them after the batch. It skips live leases and server-requested minimum waits; manual action may override only client backoff. Rejected snapshots remain blocked. Stop after current attempt retains unattempted rows; the in-flight receipt may still finish. Original server identity is checked before the batch and each send. Another account cannot adopt local work.
+If short access expires while the longer30day server session still exists, the client requests one shared renewal and replays a protected request at most once. The server independently checks its stored session and the existing CSRF/origin protections. A missing, revoked or expired server session requires login. This is cookie-session access renewal, not an OAuth refresh-token tutorial. Device times/local account labels never authorize uploads.
 
-Search covers all loaded compact metadata, not only the first twenty visible rows. Status counts include every loaded snapshot. History is bounded to ten local events, not a server audit log or a guarantee of remote acceptance. Older snapshots can have no history. Sent still requires a valid receipt committed locally; a failed delivery retains the same original owner/operation/form/photo bytes. Correct a rejected snapshot with Copy to new draft/new ID.
+Original-owner login or verified renewed-session entry moves only that owner's auth snapshots back to eligible queued state without changing operation ID/form/photo bytes. Automatic delivery resumes when enabled; a persisted Pause remains paused until explicit Resume/Send/Sync all. Another cookie identity cannot adopt the local workspace. Failed login and failed dirty saves retain the queue and editor text. A transient renewal503 retains its server minimum and unconfirmed original operation.
 
 ```sh
 nvm use
@@ -12,6 +12,7 @@ npm ci
 npm test
 npm run test:scheduler
 npm run test:browser:sync
+npm run test:browser:session
 npm run build
 SEED_DEMO=1 SERVE_WEB=1 npm run start:api
 ```
@@ -28,7 +29,7 @@ A two-minute original-owner lease coordinates views; server owner/operation uniq
 
 Use the Automatic sync checkbox to persist pause/resume. The preference shows Saving until its transaction commits and rolls back visibly on failure. Pause prevents the next automatic lease; an already-started request may finish. Another view's stored pause is checked in the same IndexedDB transaction as an automatic claim, even if its message was missed. Manual Send remains available when paused.
 
-401/owner failures stop a row in auth;422/409/413 block it. Automatic retry does not repeatedly submit terminal rows. In this checkpoint an auth row remains manual after original-owner login; later renewed-session recovery adds automatic resumption. Rejected contents need a new corrected draft/ID. Do not change a frozen retry body or remove original history.
+401/owner failures stop a row in auth;422/409/413 block it. Automatic retry does not repeatedly submit terminal rows. Original-owner login makes auth snapshots eligible again; automatic mode resumes them while Pause continues to honor explicit manual control. Rejected contents need a new corrected draft/ID. Do not change a frozen retry body or remove original history.
 
 Background receipt/error guidance preserves unrelated save failures. Error details and next eligible automatic time stay on the affected row; preference persistence has its own status. Failed draft saves must stay open with text intact. Browser data can be removed/evicted; it is not an external backup or local encryption.
 
