@@ -35,6 +35,9 @@ function App() {
   const state = useSyncExternalStore(engine.subscribe, engine.getSnapshot);
   const [search, setSearch] = useState(''),
     [shown, setShown] = useState(20);
+  const [outboxSearch, setOutboxSearch] = useState(''),
+    [outboxFilter, setOutboxFilter] = useState('all'),
+    [outboxShown, setOutboxShown] = useState(20);
   const [, refreshAge] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => refreshAge((tick) => tick + 1), 60000);
@@ -57,6 +60,27 @@ function App() {
   const rows = state.records.filter((row) =>
     (row.form.title || '').toLowerCase().includes(search.toLowerCase())
   );
+  const statuses = {
+    queued: 'Waiting',
+    sending: 'Sending',
+    auth: 'Sign in required',
+    blocked: 'Needs correction',
+    sent: 'Sent'
+  };
+  const counts = state.outbox.reduce((result, row) => {
+    result[row.status] = (result[row.status] || 0) + 1;
+    return result;
+  }, {});
+  const outboxRows = state.outbox.filter(
+    (row) =>
+      (outboxFilter === 'all' ||
+        row.status === outboxFilter ||
+        (outboxFilter === 'unsynced' && row.status !== 'sent')) &&
+      [row.form.title, row.operationId, row.error?.message || '']
+        .join(' ')
+        .toLowerCase()
+        .includes(outboxSearch.toLowerCase())
+  );
   // Sample every render; the minute tick only refreshes an otherwise idle age hint.
   const now = Date.now();
   const refs = state.references,
@@ -69,8 +93,8 @@ function App() {
   );
   return (
     <main>
-      <p className="eyebrow">FIELDNOTES / PART07 / NODE + REACT</p>
-      <h1>Retries that survive reopening.</h1>
+      <p className="eyebrow">FIELDNOTES / PART08 / NODE + REACT</p>
+      <h1>Know what synced. Fix what did not.</h1>
       <p className="intro">
         Download reference lists while connected, then choose a location, room and
         category offline. Freeze an explicit form and photo snapshot in the outbox, then
@@ -441,14 +465,86 @@ function App() {
                   while this app can run. A lost response can be retried with the same
                   operation ID. Sent means a server receipt also committed locally.
                 </p>
-                <p>
-                  {state.outbox.length} snapshots ·{' '}
-                  {Math.min(shown, state.outbox.length)} shown
+                <dl className="sync-counts" aria-label="Delivery counts">
+                  {Object.entries(statuses).map(([status, label]) => (
+                    <div key={status}>
+                      <dt>{label}</dt>
+                      <dd data-status-count={status}>{counts[status] || 0}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="actions">
+                  <button
+                    type="button"
+                    disabled={state.busy || state.deliveryBusy || state.batchBusy}
+                    onClick={() => run(() => engine.syncAll())}
+                  >
+                    Sync all unsynced
+                  </button>
+                  {state.batchBusy && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => engine.stopSyncAll()}
+                    >
+                      Stop after current attempt
+                    </button>
+                  )}
+                </div>
+                <p role="status" data-batch-status>
+                  {state.batchStatus}
                 </p>
+                <p className="hint">
+                  Sync all is a manual, sequential pass over this account’s current
+                  queue. New snapshots wait for a later pass. Server minimum waits and
+                  live leases are skipped; rejected snapshots need a corrected new
+                  draft. Paused automatic sync does not disable this explicit action.
+                </p>
+                <div className="choice-grid">
+                  <label>
+                    Find a queued snapshot
+                    <input
+                      value={outboxSearch}
+                      onChange={(e) => {
+                        setOutboxSearch(e.target.value);
+                        setOutboxShown(20);
+                      }}
+                    />
+                  </label>
+                  <div>
+                    <label htmlFor="outbox-filter">Delivery status</label>
+                    <select
+                      id="outbox-filter"
+                      value={outboxFilter}
+                      onChange={(e) => {
+                        setOutboxFilter(e.target.value);
+                        setOutboxShown(20);
+                      }}
+                    >
+                      <option value="all">All statuses</option>
+                      <option value="unsynced">All unsynced</option>
+                      {Object.entries(statuses).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <p>
+                  {outboxRows.length} matching snapshots ·{' '}
+                  {Math.min(outboxShown, outboxRows.length)} shown
+                </p>
+                {!outboxRows.length && (
+                  <p>No snapshots match this search and status.</p>
+                )}
                 <ul className="drafts">
-                  {state.outbox.slice(0, shown).map((row) => (
+                  {outboxRows.slice(0, outboxShown).map((row) => (
                     <li key={row.id} data-outbox-id={row.id}>
                       <strong>{row.form.title}</strong>
+                      <span className={'delivery-badge status-' + row.status}>
+                        {statuses[row.status] || row.status}
+                      </span>
                       <span data-delivery-status>
                         {row.status} · {row.photos.length} photos · {row.attempts}{' '}
                         attempts
@@ -463,6 +559,40 @@ function App() {
                         </span>
                       )}
                       {row.receipt && <span>Server receipt: {row.receipt}</span>}
+                      {row.status === 'auth' && (
+                        <p>
+                          Sign in as this snapshot’s original account, then Send or Sync
+                          all. The saved form and photos are retained.
+                        </p>
+                      )}
+                      {row.status === 'blocked' && (
+                        <p>
+                          Copy to a new draft, correct the rejected values, then queue
+                          the new operation. The original rejected snapshot stays
+                          unchanged.
+                        </p>
+                      )}
+                      {row.history?.length > 0 && (
+                        <details>
+                          <summary>
+                            Recent delivery history for {row.form.title}
+                          </summary>
+                          <ol className="delivery-history">
+                            {row.history.map((item, index) => (
+                              <li key={index}>
+                                <time dateTime={new Date(item.at).toISOString()}>
+                                  {new Date(item.at).toLocaleString()}
+                                </time>{' '}
+                                · {statuses[item.status] || item.status}: {item.message}
+                              </li>
+                            ))}
+                          </ol>
+                          <p className="hint">
+                            Last ten local delivery events, not a server audit log.
+                            Earlier snapshots may have no history.
+                          </p>
+                        </details>
+                      )}
                       {row.error && <p role="status">{row.error.message}</p>}
                       {row.status === 'sending' && (
                         <p className="hint">
@@ -475,7 +605,9 @@ function App() {
                         {row.status !== 'sent' && row.status !== 'blocked' && (
                           <button
                             type="button"
-                            disabled={state.busy || state.deliveryBusy}
+                            disabled={
+                              state.busy || state.deliveryBusy || state.batchBusy
+                            }
                             onClick={() => run(() => engine.sendOne(row.id))}
                           >
                             Send {row.form.title}
@@ -493,8 +625,8 @@ function App() {
                     </li>
                   ))}
                 </ul>
-                {shown < state.outbox.length && (
-                  <button type="button" onClick={() => setShown((n) => n + 20)}>
+                {outboxShown < outboxRows.length && (
+                  <button type="button" onClick={() => setOutboxShown((n) => n + 20)}>
                     Show more snapshots
                   </button>
                 )}

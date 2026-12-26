@@ -258,3 +258,51 @@ select {
   height: 1.25rem;
   flex: 0 0 auto;
 }
+
+.sync-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 0.7rem;
+}
+.sync-counts div {
+  border: 1px solid #bec8d4;
+  border-radius: 0.4rem;
+  padding: 0.7rem;
+}
+.sync-counts dt {
+  font-size: 0.9rem;
+}
+.sync-counts dd {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0.25rem 0 0;
+}
+.delivery-badge {
+  align-self: flex-start;
+  display: inline-block;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid currentColor;
+  border-radius: 2rem;
+  font-weight: 650;
+}
+.status-sent {
+  color: #195e38;
+  background: #e7f4ec;
+}
+.status-auth,
+.status-blocked {
+  color: #872a25;
+  background: #fff0ef;
+}
+.status-queued,
+.status-sending {
+  color: #234f85;
+  background: #eaf2ff;
+}
+.delivery-history {
+  padding-left: 1.5rem;
+}
+.delivery-history li {
+  margin: 0.6rem 0;
+  overflow-wrap: anywhere;
+}

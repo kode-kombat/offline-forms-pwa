@@ -4,6 +4,8 @@ import { withIdentityLock } from './identity.js';
 import { preparePhotos } from './photos.js';
 import { nextAttempt, parseRetryAfter, due } from './retry.js';
 
+const event = (row, status, message) =>
+  [...(row.history || []), { at: Date.now(), status, message }].slice(-10);
 const empty = () => ({ title: '', notes: '', location: '', room: '', category: '' });
 const forNotice = (error, noticeFor, noticeRecordId = null) =>
   Object.assign(error, { noticeFor, noticeRecordId });
@@ -21,6 +23,8 @@ export class Fieldnotes {
       dirty: false,
       busy: false,
       deliveryBusy: false,
+      batchBusy: false,
+      batchStatus: '',
       syncEnabled: true,
       syncPreferenceStatus: '',
       syncStatus: 'Automatic sync waits for the original server account.',
@@ -691,6 +695,11 @@ export class Fieldnotes {
             leaseId,
             leaseUntil: Date.now() + 120000,
             attempts: current.attempts + 1,
+            history: event(
+              current,
+              'sending',
+              'Started an attempt for the original snapshot.'
+            ),
             error: null,
             updated: Date.now()
           };
@@ -753,6 +762,11 @@ export class Fieldnotes {
             return {
               ...current,
               status: 'sent',
+              history: event(
+                current,
+                'sent',
+                'Server receipt ' + result.receipt + ' committed locally.'
+              ),
               receipt: result.receipt,
               sentAt: Date.now(),
               updated: Date.now(),
@@ -789,6 +803,7 @@ export class Fieldnotes {
                 ? {
                     ...current,
                     status,
+                    history: event(current, status, error.message),
                     updated: Date.now(),
                     leaseId: null,
                     leaseUntil: 0,
@@ -820,6 +835,132 @@ export class Fieldnotes {
       }
     }).catch((error) => {
       throw forNotice(error, 'outbox', id);
+    });
+  }
+  async syncAll() {
+    if (this.snapshot.batchBusy || this.deliveryActive)
+      throw Error('Wait for the current delivery before starting Sync all.');
+    const ownerId = this.snapshot.user?.id;
+    if (!ownerId) throw Error('Sign in as the queued forms’ original owner.');
+    if (!navigator.onLine)
+      throw Error('Offline. Keep your snapshots; reconnect before Sync all.');
+    // Capture the original-owner list once; newly queued work waits for a later batch.
+    const ids = this.snapshot.outbox
+      .filter(
+        (row) =>
+          row.ownerId === ownerId && ['queued', 'auth', 'sending'].includes(row.status)
+      )
+      .sort((a, b) => a.queuedAt - b.queuedAt || a.id.localeCompare(b.id))
+      .map((row) => row.id);
+    this.batchStop = false;
+    this.set({
+      batchBusy: true,
+      batchStatus: 'Sync all started. You can keep editing another draft.'
+    });
+    let sent = 0,
+      skipped = 0,
+      failed = 0,
+      stopReason = '';
+    try {
+      const session = await this.api('session');
+      if (session.user?.id !== ownerId) {
+        this.set({ needsLogin: true });
+        throw Error(
+          'Sign in again as the original account, then choose Sync all. Nothing was adopted by another account.'
+        );
+      }
+      this.set({ needsLogin: false });
+      for (const id of ids) {
+        if (this.batchStop) {
+          stopReason = 'Stop requested after the current attempt';
+          break;
+        }
+        if (this.snapshot.user?.id !== ownerId) {
+          stopReason = 'The original local account is no longer open';
+          break;
+        }
+        if (!navigator.onLine) {
+          stopReason = 'The device is offline';
+          break;
+        }
+        const device = await read('device-owner');
+        if (device?.locked || device?.user?.id !== ownerId) {
+          stopReason = 'Unlock the original local account before continuing';
+          break;
+        }
+        const row = await read(id);
+        if (
+          !row ||
+          row.ownerId !== ownerId ||
+          row.kind !== 'submission' ||
+          !['queued', 'auth', 'sending'].includes(row.status) ||
+          row.retryNotBefore > Date.now() ||
+          row.leaseUntil > Date.now()
+        ) {
+          skipped++;
+          continue;
+        }
+        try {
+          // Await each original operation; the independent sender allows one at a time.
+          await this.sendOne(id);
+          const result = await read(id);
+          if (result?.ownerId === ownerId && result.status === 'sent') sent++;
+          else skipped++;
+        } catch (error) {
+          failed++;
+          this.deliveryNotice(error.message, id);
+          if (this.snapshot.needsLogin || this.snapshot.user?.id !== ownerId) {
+            stopReason =
+              'The connection or original server account needs attention: ' +
+              error.message;
+            break;
+          }
+        }
+        this.set({
+          batchStatus:
+            'Sync all progress: ' +
+            sent +
+            ' sent, ' +
+            failed +
+            ' failed, ' +
+            skipped +
+            ' skipped.'
+        });
+      }
+    } catch (error) {
+      stopReason = error.message;
+      throw error;
+    } finally {
+      if (
+        !stopReason &&
+        (this.batchStop || this.snapshot.user?.id !== ownerId || !navigator.onLine)
+      )
+        stopReason = this.batchStop
+          ? 'Stop requested after the current attempt'
+          : 'Connection or local account changed';
+      const remaining = Math.max(0, ids.length - sent - failed - skipped);
+      this.set({
+        batchStatus:
+          'Sync all ' +
+          (stopReason ? 'stopped: ' + stopReason + '. ' : 'finished: ') +
+          sent +
+          ' sent, ' +
+          failed +
+          ' failed, ' +
+          skipped +
+          ' skipped; ' +
+          remaining +
+          ' not attempted. Server waits, live leases and rejected snapshots remain unchanged.'
+      });
+      this.set({ batchBusy: false });
+      this.batchStop = false;
+    }
+  }
+  stopSyncAll() {
+    this.batchStop = true;
+    this.set({
+      batchStatus:
+        'Stopping Sync all after the current attempt. Its receipt may still arrive.'
     });
   }
   async deliver(fn) {
@@ -911,6 +1052,7 @@ export class Fieldnotes {
   async tick() {
     if (
       this.tickBusy ||
+      this.snapshot.batchBusy ||
       this.snapshot.busy ||
       this.deliveryActive ||
       !this.snapshot.user ||
@@ -959,6 +1101,9 @@ export class Fieldnotes {
           return;
         }
       }
+      // A manual batch may have started while checkSession was awaiting HTTP.
+      // Recheck immediately before synchronously acquiring the delivery guard.
+      if (this.snapshot.batchBusy || this.batchStop) return;
       this.syncHint('Sending a frozen snapshot. You can keep editing another draft.');
       try {
         await this.sendOne(pending[0].id, { automatic: true });
@@ -1093,6 +1238,7 @@ export class Fieldnotes {
     }
   }
   dispose() {
+    this.batchStop = true;
     clearInterval(this.timer);
     this.channel?.close();
     removeEventListener('online', this.online);
