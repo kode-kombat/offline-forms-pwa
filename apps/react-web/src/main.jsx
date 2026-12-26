@@ -93,8 +93,8 @@ function App() {
   );
   return (
     <main>
-      <p className="eyebrow">FIELDNOTES / PART09 / NODE + REACT</p>
-      <h1>Sign in again. Keep every saved form.</h1>
+      <p className="eyebrow">FIELDNOTES / PART10 / NODE + REACT</p>
+      <h1>Your forms. Online and offline.</h1>
       <p className="intro">
         Download reference lists while connected, then choose a location, room and
         category offline. Freeze an explicit form and photo snapshot in the outbox, then
@@ -157,8 +157,9 @@ function App() {
                 <button type="submit">Sign in</button>
               </fieldset>
               <p className="hint">
-                Synthetic localhost fixture: Holmes / community-demo-2026. This
-                single-account workspace keeps its original owner.
+                {['localhost', '127.0.0.1', '[::1]'].includes(globalThis.location.hostname)
+                  ? 'Synthetic localhost fixture: Holmes / community-demo-2026.'
+                  : 'Use your provisioned original account. Saved local work keeps its original owner.'}
               </p>
               {state.logoutPending && (
                 <button
