@@ -22,7 +22,7 @@ Connect the submit action to an awaited save. Update the saved status only after
 
 ### 3. Wire the form to the engine
 
-Open [`apps/react-web/src/offline-shell.jsx`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/03-drafts-end-v0.1.3/apps/react-web/src/offline-shell.jsx).
+Open [`apps/react-web/src/main.jsx`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/03-drafts-end-v0.1.3/apps/react-web/src/main.jsx).
 
 Use the existing controlled inputs and save action. Make one change, save a synthetic note, reload the same origin and open the saved draft. Test the pending-Open correction at the finish: a delayed storage operation must not overwrite newer editor text or cross the original account boundary.
 
