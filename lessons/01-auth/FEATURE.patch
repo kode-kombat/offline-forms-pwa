@@ -1,0 +1,1227 @@
+diff --git a/README.md b/README.md
+index 3d9b0a0..94ed9ec 100644
+--- a/README.md
++++ b/README.md
+@@ -1,28 +1,31 @@
+-# Fieldnotes — offline forms collection source
++# Part01 end — persistent Node/React login
+ 
+-Approved reference: Node.js/Express backend + React/Vite frontend. The complete collection will also include Python/Django and C#/ASP.NET Core APIs; Vue and external-API Next.js frontends; integrated Next.js and C# Razor Pages applications. All belong to **one Gumroad product**, not separately priced starters or stacks.
++This is the complete **auth-end** feature checkpoint. It builds on the real `node-react/01-auth-start` foundation. Later offline/photo/queue features are not included or required.
+ 
+-## Current status
+-
+-Working Node/React foundation only: React calls a real Express health endpoint through the development proxy. Authentication, forms, photos, offline storage/sync and additional editions are **not implemented here yet**. Existing Django code and silent cuts are historical reference, not completion of this plan.
+-
+-## Run this exact checkpoint
+-
+-Requires Node22.19.x and npm. From this repository root:
++From this repository root, using Node22.19.x:
+ 
+ ```sh
+ nvm use
+ npm ci
+ npm test
+ npm run build
++SEED_DEMO=1 SERVE_WEB=1 npm run start:api
+ ```
+ 
+-In terminal1, run `npm run dev:api` (http://127.0.0.1:54260). In terminal2, run `npm run dev:web`. Open http://127.0.0.1:54261 and confirm “Connected to the Node.js API.” Closing the API and reloading displays an error instead of a false success.
++Open http://127.0.0.1:54260. Sign in with the published synthetic localhost fixture Holmes / community-demo-2026. Do not reuse it for real accounts or expose the seeded development app publicly.
++
++1. Before login, Check protected endpoint displays401.
++2. Sign in. Check session shows the server's authenticated user; Check protected endpoint returns200.
++3. Reload the page and verify the same server session restores the UI.
++4. Sign out; Check session shows user:null and protected data returns401 again.
++5. Stop/restart the Node process using the same .local folder/secret; an unexpired existing session remains valid. Use a separate browser profile when comparing start/end editions.
++
++The displayed response is actual API output; cookie/CSRF values are deliberately omitted. Auth uses established express-session and csrf-sync, persistent SQLite sessions, session-ID regeneration after login, HttpOnly/SameSite cookies and a sign-in limiter. Password verification uses Node scrypt. The cookie is an opaque signed session identifier, not browser-stored authorization or the password.
+ 
+-Local preview servers bind only to loopback. This is not a production deployment. No credentials or cloud services are needed for the foundation. `.local/`, node_modules and build output are excluded from Git.
++Relevant files: apps/node-api/src/app.mjs (middleware/routes), database.mjs (users/session store), server.mjs (private local secret and server); apps/react-web/src/main.jsx (actual form and response checks). npm test covers API/CSRF/owner-independent persistence boundaries. Client and server are separate real applications; Vite dev mode can run in a second terminal for code edits, or the built app can be served by Node for the single-origin demonstration.
+ 
+-## Source checkpoints
++.local contains private generated secret, database and sessions; excluded from Git. Do not delete it to debug useful data. This is an online auth lesson, not offline authorization, a production deployment/security certification or a finished collection. Follow the later project guides before production.
+ 
+-Each real implemented feature will have tested start/end branches and immutable tags, pinned by commit in the lesson. The first foundation checkpoint is the start of the auth feature; an auth-end checkpoint must not exist until authentication has actually been implemented and verified. Each later start supplies completed prerequisites. `git diff <start>..<end>` must show the meaningful code taught on screen.
++## Develop through Vite
+ 
+-See docs/IMPLEMENTATION.md and the parent Studio plan at research/editorial/2026-12-25/offline-forms-pwa/SERIES.md.
++Terminal1: `SEED_DEMO=1 npm run dev:api`. Terminal2: `npm run dev:web`. Open http://127.0.0.1:54261. Use Node22.19 in each terminal. The explicit proxy keeps `changeOrigin:false` so the forwarded Host agrees with the browser Origin. Vite string shorthand rewrites Host, which causes the server origin check to reject sign-in. Keep origin/CSRF validation enabled. The built Node-served app uses54260 without this development proxy.
+diff --git a/apps/node-api/package.json b/apps/node-api/package.json
+index 433f36c..a8cdb9a 100644
+--- a/apps/node-api/package.json
++++ b/apps/node-api/package.json
+@@ -9,6 +9,10 @@
+     "test": "node --test test/*.test.mjs"
+   },
+   "dependencies": {
+-    "express": "5.3.0"
++    "express": "5.3.0",
++    "express-session": "1.19.0",
++    "better-sqlite3": "13.2.0",
++    "csrf-sync": "4.2.1",
++    "express-rate-limit": "8.7.6"
+   }
+ }
+diff --git a/apps/node-api/src/app.mjs b/apps/node-api/src/app.mjs
+index d2dd384..b9c1ad9 100644
+--- a/apps/node-api/src/app.mjs
++++ b/apps/node-api/src/app.mjs
+@@ -1,14 +1,185 @@
+ import express from 'express';
++import session from 'express-session';
++import { csrfSync } from 'csrf-sync';
++import { rateLimit } from 'express-rate-limit';
++import path from 'node:path';
++import { openDatabase, seedDemo, authenticate, SQLiteSessions } from './database.mjs';
+ 
+-export function createApp() {
+-  const app = express();
++export function createApp(options = {}) {
++  const {
++    database = ':memory:',
++    secret = 'local-test-only-session-secret-do-not-deploy',
++    production = false,
++    demo = false,
++    staticRoot = null,
++    trustProxy = false
++  } = options;
++  if (production && (secret.length < 32 || secret.startsWith('local-test')))
++    throw Error('Production requires SESSION_SECRET.');
++  const db = openDatabase(database);
++  if (demo) seedDemo(db);
++  const store = new SQLiteSessions(db),
++    app = express();
++  app.locals.close = () => {
++    store.close();
++    db.close();
++  };
+   app.disable('x-powered-by');
+-  app.get('/api/health', (_request, response) => {
+-    response.set('Cache-Control', 'no-store');
+-    response.json({status: 'ok', backend: 'node-express', contractVersion: '1'});
++  if (trustProxy) app.set('trust proxy', 1);
++  app.use((req, res, next) => {
++    res.set('X-Content-Type-Options', 'nosniff');
++    if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
++    next();
+   });
+-  app.use('/api', (_request, response) => {
+-    response.status(404).json({error: {code: 'not_found', message: 'Unknown API endpoint.'}});
++  app.get('/api/health', (_req, res) =>
++    res.json({ status: 'ok', backend: 'node-express', contractVersion: '1' })
++  );
++  app.use('/api', (req, res, next) => {
++    const method = {
++      '/session': 'GET',
++      '/login': 'POST',
++      '/logout': 'POST',
++      '/lookups': 'GET'
++    }[req.path];
++    if (!method)
++      return res
++        .status(404)
++        .json({ error: { code: 'not_found', message: 'Unknown API endpoint.' } });
++    if (req.method !== method)
++      return res
++        .set('Allow', method)
++        .status(405)
++        .json({ error: { code: 'method', message: 'Method not allowed.' } });
++    next();
++  });
++  app.use('/api', express.json({ limit: '16kb' }));
++  app.use(
++    '/api',
++    session({
++      name: 'fieldnotes.sid',
++      secret,
++      store,
++      resave: false,
++      saveUninitialized: false,
++      cookie: {
++        httpOnly: true,
++        sameSite: 'lax',
++        secure: production,
++        maxAge: 30 * 86400000
++      }
++    })
++  );
++  const { generateToken, csrfSynchronisedProtection } = csrfSync();
++  app.get('/api/session', (req, res) =>
++    res.json({ user: req.session.user || null, csrfToken: generateToken(req) })
++  );
++  app.use('/api', (req, res, next) => {
++    if (
++      req.method === 'POST' &&
++      req.headers.origin &&
++      req.headers.origin !== (options.origin || `${req.protocol}://${req.get('host')}`)
++    )
++      return res
++        .status(403)
++        .json({ error: { code: 'csrf', message: 'Different-site request rejected.' } });
++    csrfSynchronisedProtection(req, res, next);
++  });
++  const limiter = rateLimit({
++    windowMs: 60000,
++    limit: 10,
++    standardHeaders: 'draft-8',
++    legacyHeaders: false,
++    handler: (_req, res) =>
++      res
++        .status(429)
++        .json({
++          error: {
++            code: 'rate_limit',
++            message: 'Too many sign-in attempts. Wait a minute.'
++          }
++        })
++  });
++  app.post('/api/login', limiter, async (req, res) => {
++    const user = authenticate(db, req.body?.username, req.body?.password);
++    if (!user)
++      return res
++        .status(401)
++        .json({
++          error: { code: 'credentials', message: 'Check your username and password.' }
++        });
++    await new Promise((resolve, reject) =>
++      req.session.regenerate((error) => (error ? reject(error) : resolve()))
++    );
++    req.session.user = user;
++    const csrfToken = generateToken(req);
++    await new Promise((resolve, reject) =>
++      req.session.save((error) => (error ? reject(error) : resolve()))
++    );
++    res.json({ user, csrfToken });
++  });
++  app.post('/api/logout', async (req, res) => {
++    await new Promise((resolve, reject) =>
++      req.session.destroy((error) => (error ? reject(error) : resolve()))
++    );
++    res.clearCookie('fieldnotes.sid', {
++      httpOnly: true,
++      sameSite: 'lax',
++      secure: production,
++      path: '/'
++    });
++    res.json({ ok: true });
++  });
++  app.get('/api/lookups', (req, res) => {
++    if (!req.session.user)
++      return res
++        .status(401)
++        .json({
++          error: { code: 'sign_in', message: 'Sign in before reading protected data.' }
++        });
++    res.json({
++      version: '1',
++      locations: [
++        { id: 'hall', name: 'Community hall', rooms: ['Main room', 'Kitchen'] },
++        {
++          id: 'library',
++          name: 'Neighborhood library',
++          rooms: ['Reading room', 'Entrance']
++        }
++      ],
++      categories: ['Lighting', 'Water leak', 'Access', 'Other']
++    });
++  });
++  if (staticRoot) {
++    app.use((_req, res, next) => {
++      res.set(
++        'Content-Security-Policy',
++        "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
++      );
++      next();
++    });
++    app.use(express.static(staticRoot));
++    app.get('/{*path}', (_req, res) =>
++      res.sendFile(path.resolve(staticRoot, 'index.html'))
++    );
++  }
++  app.use((error, _req, res, _next) => {
++    if (error.code === 'EBADCSRFTOKEN')
++      return res
++        .status(403)
++        .json({
++          error: { code: 'csrf', message: 'Refresh session security and retry.' }
++        });
++    if (error.type === 'entity.too.large')
++      return res
++        .status(413)
++        .json({ error: { code: 'invalid', message: 'Request too large.' } });
++    if (error instanceof SyntaxError)
++      return res
++        .status(400)
++        .json({ error: { code: 'invalid', message: 'Invalid JSON request.' } });
++    res
++      .status(500)
++      .json({ error: { code: 'server', message: 'The request could not complete.' } });
+   });
+   return app;
+ }
+diff --git a/apps/node-api/src/database.mjs b/apps/node-api/src/database.mjs
+new file mode 100644
+index 0000000..9cd8702
+--- /dev/null
++++ b/apps/node-api/src/database.mjs
+@@ -0,0 +1,107 @@
++import Database from 'better-sqlite3';
++import session from 'express-session';
++import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
++import fs from 'node:fs';
++import path from 'node:path';
++
++export function openDatabase(filename) {
++  if (filename !== ':memory:')
++    fs.mkdirSync(path.dirname(filename), { recursive: true, mode: 0o700 });
++  const db = new Database(filename);
++  db.pragma('journal_mode = WAL');
++  db.pragma('foreign_keys = ON');
++  db.pragma('busy_timeout = 5000');
++  db.exec(`
++    CREATE TABLE IF NOT EXISTS users(
++      id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL,
++      salt TEXT NOT NULL, verifier TEXT NOT NULL
++    );
++    CREATE TABLE IF NOT EXISTS sessions(
++      id TEXT PRIMARY KEY, data TEXT NOT NULL, expires INTEGER NOT NULL
++    );
++  `);
++  return db;
++}
++export function seedDemo(db) {
++  for (const username of ['Holmes', 'Watson']) {
++    if (db.prepare('SELECT id FROM users WHERE username=?').get(username)) continue;
++    const salt = randomBytes(16).toString('hex');
++    const verifier = scryptSync('community-demo-2026', salt, 64).toString('hex');
++    db.prepare('INSERT INTO users(username,salt,verifier) VALUES(?,?,?)').run(
++      username,
++      salt,
++      verifier
++    );
++  }
++}
++export function authenticate(db, username, password) {
++  if (
++    typeof username !== 'string' ||
++    typeof password !== 'string' ||
++    username.length > 100 ||
++    password.length > 1024
++  )
++    return null;
++  const user = db.prepare('SELECT * FROM users WHERE username=?').get(username);
++  // Run the established password KDF even for an unknown local account.
++  const value = scryptSync(password, user?.salt || 'unknown-local-user', 64);
++  return user && timingSafeEqual(value, Buffer.from(user.verifier, 'hex'))
++    ? { id: String(user.id), name: user.username }
++    : null;
++}
++export class SQLiteSessions extends session.Store {
++  constructor(db) {
++    super();
++    this.db = db;
++    this.timer = setInterval(() => {
++      db.prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now());
++    }, 60000);
++    this.timer.unref();
++  }
++  get(id, cb) {
++    try {
++      const row = this.db
++        .prepare('SELECT data FROM sessions WHERE id=? AND expires>?')
++        .get(id, Date.now());
++      cb(null, row ? JSON.parse(row.data) : null);
++    } catch (e) {
++      cb(e);
++    }
++  }
++  set(id, value, cb = () => {}) {
++    try {
++      const expires = value.cookie?.expires
++        ? Date.parse(value.cookie.expires)
++        : Date.now() + 30 * 86400000;
++      this.db
++        .prepare(
++          'INSERT INTO sessions(id,data,expires) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data,expires=excluded.expires'
++        )
++        .run(id, JSON.stringify(value), expires);
++      cb(null);
++    } catch (e) {
++      cb(e);
++    }
++  }
++  touch(id, value, cb = () => {}) {
++    try {
++      this.db
++        .prepare('UPDATE sessions SET expires=? WHERE id=?')
++        .run(Date.parse(value.cookie.expires) || Date.now() + 30 * 86400000, id);
++      cb(null);
++    } catch (e) {
++      cb(e);
++    }
++  }
++  destroy(id, cb = () => {}) {
++    try {
++      this.db.prepare('DELETE FROM sessions WHERE id=?').run(id);
++      cb(null);
++    } catch (e) {
++      cb(e);
++    }
++  }
++  close() {
++    clearInterval(this.timer);
++  }
++}
+diff --git a/apps/node-api/src/server.mjs b/apps/node-api/src/server.mjs
+index 01aaef7..4a4dcde 100644
+--- a/apps/node-api/src/server.mjs
++++ b/apps/node-api/src/server.mjs
+@@ -1,7 +1,43 @@
+-import {createApp} from './app.mjs';
++import { createApp } from './app.mjs';
++import fs from 'node:fs';
++import path from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { randomBytes } from 'node:crypto';
++const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
++const local = path.join(root, '.local');
++fs.mkdirSync(local, { recursive: true, mode: 0o700 });
++const production = process.env.NODE_ENV === 'production';
++const secretPath = path.join(local, 'session-secret');
++if (!production && !fs.existsSync(secretPath))
++  fs.writeFileSync(secretPath, randomBytes(48).toString('hex'), {
++    mode: 0o600,
++    flag: 'wx'
++  });
++const secret =
++  process.env.SESSION_SECRET ||
++  (!production ? fs.readFileSync(secretPath, 'utf8') : '');
+ const port = Number(process.env.PORT || 54260);
+-if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
+-const server = createApp().listen(port, '127.0.0.1', () => {
+-  console.log(`Fieldnotes Node API: http://127.0.0.1:${port}`);
++if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid PORT');
++const app = createApp({
++  database: process.env.DATABASE_PATH || path.join(local, 'fieldnotes.sqlite3'),
++  secret,
++  production,
++  testMode: process.env.PWA_TEST_MODE === '1',
++  demo: process.env.SEED_DEMO === '1',
++  trustProxy: process.env.TRUST_PROXY === '1',
++  origin: process.env.APP_ORIGIN,
++  staticRoot:
++    process.env.SERVE_WEB === '1'
++      ? process.env.WEB_DIST || path.join(root, 'apps/react-web/dist')
++      : null
+ });
+-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.close());
++const server = app.listen(port, process.env.HOST || '127.0.0.1', () =>
++  console.log(`Fieldnotes Node API: http://127.0.0.1:${port}`)
++);
++for (const signal of ['SIGINT', 'SIGTERM'])
++  process.on(signal, () =>
++    server.close(() => {
++      app.locals.close();
++      process.exit(0);
++    })
++  );
+diff --git a/apps/node-api/test/auth.test.mjs b/apps/node-api/test/auth.test.mjs
+new file mode 100644
+index 0000000..90d33c3
+--- /dev/null
++++ b/apps/node-api/test/auth.test.mjs
+@@ -0,0 +1,140 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { createApp } from '../src/app.mjs';
++const secret = 'isolated-auth-test-secret-do-not-use-for-deployment';
++async function fixture(fn, options = {}) {
++  const app = createApp({ secret, demo: true, ...options }),
++    server = app.listen(0, '127.0.0.1');
++  await new Promise((resolve) => server.once('listening', resolve));
++  let cookie = '',
++    token = '';
++  const client = {
++    get cookie() {
++      return cookie;
++    },
++    set cookie(value) {
++      cookie = value;
++    },
++    async call(route, body, extra = {}) {
++      const response = await fetch(
++        `http://127.0.0.1:${server.address().port}/api/` + route,
++        {
++          method: body === undefined ? 'GET' : 'POST',
++          headers: {
++            ...(cookie ? { Cookie: cookie } : {}),
++            ...(body === undefined
++              ? {}
++              : { 'Content-Type': 'application/json', 'X-CSRF-Token': token }),
++            ...extra
++          },
++          body: body === undefined ? undefined : JSON.stringify(body)
++        }
++      );
++      for (const value of response.headers.getSetCookie())
++        if (value.startsWith('fieldnotes.sid=')) cookie = value.split(';')[0];
++      const data = await response.json();
++      if (data.csrfToken) token = data.csrfToken;
++      return { status: response.status, data, headers: response.headers };
++    },
++    async login() {
++      await this.call('session');
++      return this.call('login', {
++        username: 'Holmes',
++        password: 'community-demo-2026'
++      });
++    }
++  };
++  try {
++    await fn(client);
++  } finally {
++    await new Promise((resolve) => server.close(resolve));
++    app.locals.close();
++  }
++}
++test('login authenticates, regenerates session and sets browser cookie attributes', () =>
++  fixture(async (client) => {
++    assert.equal((await client.call('session')).data.user, null);
++    const anonymous = client.cookie;
++    assert.equal((await client.call('lookups')).status, 401);
++    const signed = await client.login();
++    assert.equal(signed.status, 200);
++    assert.equal(signed.data.user.name, 'Holmes');
++    assert.notEqual(client.cookie, anonymous);
++    assert.match(signed.headers.get('set-cookie'), /HttpOnly/);
++    assert.match(signed.headers.get('set-cookie'), /SameSite=Lax/);
++    assert.equal((await client.call('lookups')).status, 200);
++    assert.equal((await client.call('session')).data.user.name, 'Holmes');
++  }));
++test('bad password, invalid CSRF and different-site POST cannot establish identity', () =>
++  fixture(async (client) => {
++    await client.call('session');
++    assert.equal(
++      (await client.call('login', { username: 'Holmes', password: 'incorrect' }))
++        .status,
++      401
++    );
++    assert.equal(
++      (
++        await client.call(
++          'login',
++          { username: 'Holmes', password: 'community-demo-2026' },
++          { 'X-CSRF-Token': 'invalid' }
++        )
++      ).status,
++      403
++    );
++    assert.equal(
++      (
++        await client.call(
++          'login',
++          { username: 'Holmes', password: 'community-demo-2026' },
++          { Origin: 'https://different.example' }
++        )
++      ).status,
++      403
++    );
++    assert.equal((await client.call('session')).data.user, null);
++  }));
++test('logout removes server authority independently of a browser display name', () =>
++  fixture(async (client) => {
++    await client.login();
++    assert.equal((await client.call('logout', {})).status, 200);
++    assert.equal((await client.call('session')).data.user, null);
++    assert.equal((await client.call('lookups')).status, 401);
++  }));
++test('session persists across application restart with the same SQLite file and secret', async () => {
++  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'fieldnotes-auth-end-')),
++    database = path.join(folder, 'test.sqlite3');
++  let cookie;
++  try {
++    await fixture(
++      async (client) => {
++        await client.login();
++        cookie = client.cookie;
++      },
++      { database }
++    );
++    await fixture(
++      async (client) => {
++        client.cookie = cookie;
++        assert.equal((await client.call('session')).data.user.name, 'Holmes');
++        assert.equal((await client.call('lookups')).status, 200);
++      },
++      { database }
++    );
++  } finally {
++    fs.rmSync(folder, { recursive: true, force: true });
++  }
++});
++test('private responses are uncached and unsupported methods fail', () =>
++  fixture(async (client) => {
++    assert.equal(
++      (await client.call('session')).headers.get('cache-control'),
++      'no-store'
++    );
++    assert.equal((await client.call('lookups', {})).status, 405);
++    assert.equal((await client.call('not-present')).status, 404);
++  }));
+diff --git a/apps/node-api/test/health.test.mjs b/apps/node-api/test/health.test.mjs
+index 2ab383c..ebb31a5 100644
+--- a/apps/node-api/test/health.test.mjs
++++ b/apps/node-api/test/health.test.mjs
+@@ -1,19 +1,27 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import {createApp} from '../src/app.mjs';
++import { createApp } from '../src/app.mjs';
+ 
+ test('reference API exposes an identifiable noncached health response and structured404', async () => {
+-  const server = createApp().listen(0, '127.0.0.1');
+-  await new Promise(resolve => server.once('listening', resolve));
++  const app = createApp();
++  const server = app.listen(0, '127.0.0.1');
++  await new Promise((resolve) => server.once('listening', resolve));
+   try {
+     const base = `http://127.0.0.1:${server.address().port}`;
+     const response = await fetch(base + '/api/health');
+     assert.equal(response.status, 200);
+     assert.equal(response.headers.get('cache-control'), 'no-store');
+     assert.equal(response.headers.get('x-powered-by'), null);
+-    assert.deepEqual(await response.json(), {status:'ok', backend:'node-express', contractVersion:'1'});
++    assert.deepEqual(await response.json(), {
++      status: 'ok',
++      backend: 'node-express',
++      contractVersion: '1'
++    });
+     const missing = await fetch(base + '/api/missing');
+-    assert.equal(missing.status,404);
+-    assert.equal((await missing.json()).error.code,'not_found');
+-  } finally { await new Promise(resolve => server.close(resolve)); }
++    assert.equal(missing.status, 404);
++    assert.equal((await missing.json()).error.code, 'not_found');
++  } finally {
++    await new Promise((resolve) => server.close(resolve));
++    app.locals.close();
++  }
+ });
+diff --git a/apps/react-web/src/main.jsx b/apps/react-web/src/main.jsx
+index 01a803f..b8d593c 100644
+--- a/apps/react-web/src/main.jsx
++++ b/apps/react-web/src/main.jsx
+@@ -1,31 +1,167 @@
+-import React, {useEffect, useState} from 'react';
+-import {createRoot} from 'react-dom/client';
++import React, { useEffect, useState } from 'react';
++import { createRoot } from 'react-dom/client';
+ import './style.css';
+ 
++let csrfToken;
++async function api(route, body, retry = true) {
++  const response = await fetch('/api/' + route, {
++    method: body === undefined ? 'GET' : 'POST',
++    credentials: 'same-origin',
++    cache: 'no-store',
++    headers:
++      body === undefined
++        ? {}
++        : { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
++    body: body === undefined ? undefined : JSON.stringify(body)
++  });
++  const data = await response.json();
++  if (data.csrfToken) csrfToken = data.csrfToken;
++  if (!response.ok) {
++    if (data.error?.code === 'csrf' && retry) {
++      await api('session');
++      return api(route, body, false);
++    }
++    throw Error(data.error?.message || 'Request failed.');
++  }
++  return data;
++}
+ function App() {
+-  const [connection,setConnection] = useState({state:'checking'});
++  const [user, setUser] = useState(null),
++    [ready, setReady] = useState(false),
++    [busy, setBusy] = useState(false),
++    [notice, setNotice] = useState(''),
++    [observed, setObserved] = useState(null);
++  async function checkSession() {
++    const data = await api('session');
++    setUser(data.user);
++    setObserved({ path: '/api/session', status: 200, body: { user: data.user } });
++  }
++  async function run(task) {
++    setBusy(true);
++    setNotice('');
++    try {
++      await task();
++    } catch (error) {
++      setNotice(error.message || 'Could not reach the server.');
++    } finally {
++      setBusy(false);
++    }
++  }
+   useEffect(() => {
+-    const controller = new AbortController();
+-    fetch('/api/health',{signal:controller.signal,cache:'no-store'})
+-      .then(async response => {
+-        if(!response.ok) throw new Error('The API did not answer successfully.');
+-        const data = await response.json();
+-        if(data.backend !== 'node-express' || data.contractVersion !== '1') throw new Error('Unexpected backend contract.');
+-        setConnection({state:'connected',backend:data.backend});
+-      })
+-      .catch(error => {if(error.name !== 'AbortError') setConnection({state:'error'});});
+-    return () => controller.abort();
+-  },[]);
+-  return <main>
+-    <p className="eyebrow">FIELDNOTES / NODE + REACT</p>
+-    <h1>Offline forms, built step by step.</h1>
+-    <p className="intro">This is the working source foundation for the new coding tutorial. Authentication, saved forms and offline sync are the next implementation steps.</p>
+-    <section aria-labelledby="connection-title">
+-      <h2 id="connection-title">Backend connection</h2>
+-      <p role="status">{connection.state === 'connected' ? 'Connected to the Node.js API.' : connection.state === 'error' ? 'Could not reach the Node.js API. Start the API and reload.' : 'Checking the Node.js API…'}</p>
+-      <p>React renders this page. Its request to <code>/api/health</code> is answered by the separate Express server.</p>
+-    </section>
+-    <aside><strong>Foundation only</strong><p>No login, offline persistence or upload behaviour is claimed yet. This screen confirms that the two real applications communicate.</p></aside>
+-  </main>;
++    run(checkSession).finally(() => setReady(true));
++  }, []);
++  return (
++    <main>
++      <p className="eyebrow">FIELDNOTES / PART01 / NODE + REACT</p>
++      <h1>Keep your login after reload.</h1>
++      <p className="intro">
++        The browser sends its session cookie. The Node server checks the saved session
++        before trusting the request.
++      </p>
++      <div role="status">{notice}</div>
++      {!ready ? (
++        <p>Checking the server session…</p>
++      ) : user ? (
++        <section className="panel">
++          <h2>Signed in as {user.name}</h2>
++          <p>
++            Reload this page, then inspect the response below. A saved name in browser
++            storage cannot authorize a server request.
++          </p>
++          <button
++            disabled={busy}
++            onClick={() =>
++              run(async () => {
++                await api('logout', {});
++                await checkSession();
++                setNotice('Signed out. The server session is revoked.');
++              })
++            }
++          >
++            Sign out
++          </button>
++        </section>
++      ) : (
++        <form
++          className="panel"
++          onSubmit={(e) => {
++            e.preventDefault();
++            const form = e.currentTarget,
++              data = new FormData(form);
++            run(async () => {
++              await api('session');
++              const result = await api('login', {
++                username: data.get('username'),
++                password: data.get('password')
++              });
++              setUser(result.user);
++              form.reset();
++              await checkSession();
++              setNotice('Signed in. Reload to check session persistence.');
++            });
++          }}
++        >
++          <fieldset disabled={busy}>
++            <legend>Sign in</legend>
++            <label>
++              Username
++              <input name="username" autoComplete="username" required />
++            </label>
++            <label>
++              Password
++              <input
++                name="password"
++                type="password"
++                autoComplete="current-password"
++                required
++              />
++            </label>
++            <button type="submit">Sign in</button>
++          </fieldset>
++          <p className="hint">
++            Synthetic localhost fixture: Holmes / community-demo-2026
++          </p>
++        </form>
++      )}
++      <section className="panel result">
++        <h2>Inspect the actual server response</h2>
++        <div className="actions">
++          <button disabled={busy} onClick={() => run(checkSession)}>
++            Check session
++          </button>
++          <button
++            className="secondary"
++            disabled={busy}
++            onClick={() =>
++              run(async () => {
++                const response = await fetch('/api/lookups', {
++                  credentials: 'same-origin',
++                  cache: 'no-store'
++                });
++                setObserved({
++                  path: '/api/lookups',
++                  status: response.status,
++                  body: await response.json()
++                });
++              })
++            }
++          >
++            Check protected endpoint
++          </button>
++        </div>
++        <pre tabIndex="0" aria-label="Actual API response">
++          {observed ? JSON.stringify(observed, null, 2) : 'No response inspected yet.'}
++        </pre>
++        <p className="hint">
++          Cookie and CSRF values are omitted from this display. Protected data
++          returns401 after sign-out.
++        </p>
++      </section>
++      <aside>
++        This checkpoint teaches online session persistence. Offline forms, photo storage
++        and retry recovery are later features.
++      </aside>
++    </main>
++  );
+ }
+-createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);
++createRoot(document.getElementById('root')).render(<App />);
+diff --git a/apps/react-web/src/style.css b/apps/react-web/src/style.css
+index eb464c0..ad7eb6d 100644
+--- a/apps/react-web/src/style.css
++++ b/apps/react-web/src/style.css
+@@ -1 +1,129 @@
+-*{box-sizing:border-box}body{margin:0;background:#f5f7fc;color:#172337;font:17px/1.6 system-ui,sans-serif}main{width:min(850px,calc(100% - 40px));margin:60px auto}.eyebrow{font-size:13px;font-weight:700;letter-spacing:.12em;color:#345f9f}h1{font-size:clamp(32px,6vw,52px);line-height:1.15;letter-spacing:-.04em}.intro{color:#4e5d73;font-size:20px}section{margin:36px 0;padding:24px;border:1px solid #cbd7e8;border-radius:12px;background:white}h2{margin-top:0;font-size:24px}[role=status]{font-weight:650}aside{border-left:4px solid #5c7bad;padding:8px 20px;color:#495a72}code{font-size:.9em;background:#edf1f8;padding:2px 5px;border-radius:4px}@media(max-width:480px){main{margin:30px auto}.intro{font-size:18px}section{padding:20px}}
++* {
++  box-sizing: border-box;
++}
++body {
++  margin: 0;
++  background: #f3f6fb;
++  color: #1c304b;
++  font:
++    17px/1.6 system-ui,
++    sans-serif;
++}
++main {
++  width: min(900px, calc(100% - 40px));
++  margin: 40px auto;
++}
++h1 {
++  font-size: clamp(32px, 5vw, 44px);
++  line-height: 1.15;
++  letter-spacing: -0.03em;
++}
++.eyebrow {
++  color: #3c5d8b;
++  font-size: 12px;
++  font-weight: 700;
++  letter-spacing: 0.12em;
++}
++.intro {
++  font-size: 20px;
++  color: #4b617e;
++}
++.panel {
++  padding: 26px;
++  background: white;
++  border: 1px solid #c1cfe1;
++  border-radius: 12px;
++  margin: 24px 0;
++}
++.panel h2 {
++  font-size: 23px;
++  margin-top: 0;
++}
++fieldset {
++  border: 0;
++  padding: 0;
++  margin: 0;
++}
++legend {
++  font-size: 23px;
++  font-weight: 700;
++  margin-bottom: 18px;
++}
++label {
++  display: grid;
++  gap: 6px;
++  font-weight: 600;
++  margin-bottom: 20px;
++}
++input {
++  font: inherit;
++  min-height: 46px;
++  border: 1px solid #91a6c3;
++  padding: 10px;
++  border-radius: 7px;
++  width: 100%;
++}
++button {
++  font: 600 16px/1.4 system-ui;
++  min-height: 44px;
++  background: #225794;
++  color: white;
++  border: 1px solid #225794;
++  padding: 10px 16px;
++  border-radius: 7px;
++  cursor: pointer;
++}
++.secondary {
++  background: #e7effa;
++  color: #214a7c;
++  border-color: #b5c8e3;
++}
++button:disabled {
++  opacity: 0.55;
++  cursor: wait;
++}
++.actions {
++  display: flex;
++  gap: 12px;
++  flex-wrap: wrap;
++}
++.hint,
++aside {
++  font-size: 14px;
++  color: #506682;
++}
++pre {
++  font:
++    14px/1.5 ui-monospace,
++    monospace;
++  white-space: pre;
++  overflow: auto;
++  background: #edf2f9;
++  border: 1px solid #cbd7e7;
++  border-radius: 8px;
++  padding: 18px;
++  max-height: 340px;
++}
++button:focus-visible,
++input:focus-visible,
++pre:focus-visible {
++  outline: 3px solid #bf7819;
++  outline-offset: 3px;
++}
++[role='status']:not(:empty) {
++  padding: 12px;
++  background: #e1edfc;
++  border-radius: 8px;
++  margin: 18px 0;
++}
++@media (max-width: 480px) {
++  main {
++    margin: 24px auto;
++  }
++  .panel {
++    padding: 20px;
++  }
++  .intro {
++    font-size: 18px;
++  }
++}
+diff --git a/apps/react-web/vite.config.js b/apps/react-web/vite.config.js
+index 5698f3b..49cfbab 100644
+--- a/apps/react-web/vite.config.js
++++ b/apps/react-web/vite.config.js
+@@ -1,3 +1,8 @@
+-import {defineConfig} from 'vite';
++import { defineConfig } from 'vite';
+ import react from '@vitejs/plugin-react';
+-export default defineConfig({plugins:[react()],server:{proxy:{'/api':'http://127.0.0.1:54260'}}});
++export default defineConfig({
++  plugins: [react()],
++  server: {
++    proxy: { '/api': { target: 'http://127.0.0.1:54260', changeOrigin: false } }
++  }
++});
+diff --git a/docs/IMPLEMENTATION.md b/docs/IMPLEMENTATION.md
+index 9be3128..bf1ce94 100644
+--- a/docs/IMPLEMENTATION.md
++++ b/docs/IMPLEMENTATION.md
+@@ -1,12 +1,5 @@
+-# Approved implementation order
++# Part01 checkpoint boundary
+ 
+-Build the complete Node/React reference first. This repository is isolated from the creator Studio so real feature branches can be reviewed and recorded independently. Preserve the old Django prototype as reference.
++This end checkpoint adds only online Node/React session login, reload restoration, protected reference access and logout to the working foundation. It deliberately does not include offline forms/photos/outbox/renewal. Run the README commands independently; six API tests and the built app verify this feature. Creator browser checks at390/1440 include a real server-process restart with stable SQLite and session secret.
+ 
+-1. Reference foundation (implemented): real React app reaches real Express API through same-origin development proxy; structured health/error responses; API test; production frontend build; actual desktop/phone render check.
+-2. Shared contract and Node session/login/logout/reference data. Choose durable local/deployment storage and established authentication/session libraries before implementing auth; no browser-stored authorization claims.
+-3. Durable drafts/photos, service worker, lookup preparation and outbox state machine; ownership/concurrency/retry/recovery tests.
+-4. Explicit isolated fault fixtures, fresh setup and browser verification.
+-5. Actual tested start/end branches+immutable tags per feature; one IDE/terminal/browser teaching episode, fresh cold review before expanding recordings.
+-6. Other required editions and compatibility/account-switching collection tests.
+-
+-One Gumroad product contains all editions. Source/edition implementation is incomplete. Price/license/publication remain unselected. No account/secrets/live customer data in example captures.
++A session is server authorization, not a saved browser display name. SQLite, established express-session/CSRF middleware and the supplied adapter are shown explicitly in the lesson. Public production hosting and later features are separate work. One eventual collection contains every approved edition; pricing/publication remain unselected.
+diff --git a/package-lock.json b/package-lock.json
+index 85c2ad7..40e4c13 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -18,7 +18,11 @@
+       "name": "@fieldnotes/node-api",
+       "version": "0.1.0",
+       "dependencies": {
+-        "express": "5.3.0"
++        "better-sqlite3": "13.2.0",
++        "csrf-sync": "4.2.1",
++        "express": "5.3.0",
++        "express-rate-limit": "8.7.6",
++        "express-session": "1.19.0"
+       }
+     },
+     "apps/react-web": {
+@@ -373,6 +377,18 @@
+         "node": ">= 0.6"
+       }
+     },
++    "node_modules/better-sqlite3": {
++      "version": "13.2.0",
++      "resolved": "https://registry.npmjs.org/better-sqlite3/-/better-sqlite3-13.2.0.tgz",
++      "integrity": "sha512-Z8Q/9x/uNyKxA1v4FNodyItRVRw1TeKBrmj32JhxhR0ceNcBY+wMobt/Bv7M7TzwPAXjnZRtNaEsATnUZSKWZQ==",
++      "license": "MIT",
++      "dependencies": {
++        "node-addon-api": "^8.0.0"
++      },
++      "engines": {
++        "node": ">=22"
++      }
++    },
+     "node_modules/body-parser": {
+       "version": "2.4.0",
+       "resolved": "https://registry.npmjs.org/body-parser/-/body-parser-2.4.0.tgz",
+@@ -479,6 +495,15 @@
+         "node": ">=6.6.0"
+       }
+     },
++    "node_modules/csrf-sync": {
++      "version": "4.2.1",
++      "resolved": "https://registry.npmjs.org/csrf-sync/-/csrf-sync-4.2.1.tgz",
++      "integrity": "sha512-+q9tlUSCi/kbwr1NYwn5+MeuNhwxz3wSv1yl42BgIWfIuErZ3HajRwzvZTkfiyIqt1PZT8lQSlffhSYjCneN7g==",
++      "license": "ISC",
++      "dependencies": {
++        "http-errors": "^2.0.0"
++      }
++    },
+     "node_modules/debug": {
+       "version": "4.4.3",
+       "resolved": "https://registry.npmjs.org/debug/-/debug-4.4.3.tgz",
+@@ -636,6 +661,69 @@
+         "url": "https://opencollective.com/express"
+       }
+     },
++    "node_modules/express-rate-limit": {
++      "version": "8.7.6",
++      "resolved": "https://registry.npmjs.org/express-rate-limit/-/express-rate-limit-8.7.6.tgz",
++      "integrity": "sha512-dJhOEVq65pkGdDvM1sw/w8FbZTC+zvbfK53sW/7wXLnIaNw6p9lD9R5jz87T1XAyOKrxU8ICDlibW9VvlZ9p4Q==",
++      "license": "MIT",
++      "dependencies": {
++        "debug": "^4.4.3",
++        "ip-address": "^10.2.0"
++      },
++      "engines": {
++        "node": ">= 16"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/express-rate-limit"
++      },
++      "peerDependencies": {
++        "express": ">= 4.11"
++      }
++    },
++    "node_modules/express-session": {
++      "version": "1.19.0",
++      "resolved": "https://registry.npmjs.org/express-session/-/express-session-1.19.0.tgz",
++      "integrity": "sha512-0csaMkGq+vaiZTmSMMGkfdCOabYv192VbytFypcvI0MANrp+4i/7yEkJ0sbAEhycQjntaKGzYfjfXQyVb7BHMA==",
++      "license": "MIT",
++      "dependencies": {
++        "cookie": "~0.7.2",
++        "cookie-signature": "~1.0.7",
++        "debug": "~2.6.9",
++        "depd": "~2.0.0",
++        "on-headers": "~1.1.0",
++        "parseurl": "~1.3.3",
++        "safe-buffer": "~5.2.1",
++        "uid-safe": "~2.1.5"
++      },
++      "engines": {
++        "node": ">= 0.8.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/express"
++      }
++    },
++    "node_modules/express-session/node_modules/cookie-signature": {
++      "version": "1.0.7",
++      "resolved": "https://registry.npmjs.org/cookie-signature/-/cookie-signature-1.0.7.tgz",
++      "integrity": "sha512-NXdYc3dLr47pBkpUCHtKSwIOQXLVn8dZEuywboCOJY/osA0wFSLlSawr3KN8qXJEyX66FcONTH8EIlVuK0yyFA==",
++      "license": "MIT"
++    },
++    "node_modules/express-session/node_modules/debug": {
++      "version": "2.6.9",
++      "resolved": "https://registry.npmjs.org/debug/-/debug-2.6.9.tgz",
++      "integrity": "sha512-bC7ElrdJaJnPbAP+1EotYvqZsb3ecl5wi6Bfi6BJTUcNowp6cvspg0jXznRTKDjm/E7AdgFBVeAPVMNcKGsHMA==",
++      "license": "MIT",
++      "dependencies": {
++        "ms": "2.0.0"
++      }
++    },
++    "node_modules/express-session/node_modules/ms": {
++      "version": "2.0.0",
++      "resolved": "https://registry.npmjs.org/ms/-/ms-2.0.0.tgz",
++      "integrity": "sha512-Tpp60P6IUJDTuOq/5Z8cdskzJujfwqfOTkrwIwj7IRISpnkJnT6SyJ4PCPnGMoFjC9ddhal5KVIYtAt97ix05A==",
++      "license": "MIT"
++    },
+     "node_modules/fdir": {
+       "version": "6.5.0",
+       "resolved": "https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz",
+@@ -832,6 +920,15 @@
+       "integrity": "sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==",
+       "license": "ISC"
+     },
++    "node_modules/ip-address": {
++      "version": "10.7.8",
++      "resolved": "https://registry.npmjs.org/ip-address/-/ip-address-10.7.8.tgz",
++      "integrity": "sha512-+8FnKCMojco38ZaIPeXH3tuGvPugGeu9qn3047/yst8m7wfd4B9H4rXTi9rD3hRTIQqYEj8EAea0MpBHR0m6Lg==",
++      "license": "MIT",
++      "engines": {
++        "node": ">= 12"
++      }
++    },
+     "node_modules/ipaddr.js": {
+       "version": "1.9.1",
+       "resolved": "https://registry.npmjs.org/ipaddr.js/-/ipaddr.js-1.9.1.tgz",
+@@ -1226,6 +1323,15 @@
+         "url": "https://opencollective.com/express"
+       }
+     },
++    "node_modules/node-addon-api": {
++      "version": "8.9.2",
++      "resolved": "https://registry.npmjs.org/node-addon-api/-/node-addon-api-8.9.2.tgz",
++      "integrity": "sha512-VijLXbi3UACN69I0JVXJsX4tjACjNoQDgv2gTF6sx2wWEi8tkSg2eX8p5gSIFi8z2+DL3oHmY6OyKce38SDolg==",
++      "license": "MIT",
++      "engines": {
++        "node": "^18 || ^20 || >= 21"
++      }
++    },
+     "node_modules/object-inspect": {
+       "version": "1.14.0",
+       "resolved": "https://registry.npmjs.org/object-inspect/-/object-inspect-1.14.0.tgz",
+@@ -1254,6 +1360,15 @@
+         "url": "https://opencollective.com/express"
+       }
+     },
++    "node_modules/on-headers": {
++      "version": "1.1.0",
++      "resolved": "https://registry.npmjs.org/on-headers/-/on-headers-1.1.0.tgz",
++      "integrity": "sha512-737ZY3yNnXy37FHkQxPzt4UZ2UWPWiCZWLvFZ4fu5cueciegX0zGPnrlY6bwRg4FdQOe9YU8MkmJwGhoMybl8A==",
++      "license": "MIT",
++      "engines": {
++        "node": ">= 0.8"
++      }
++    },
+     "node_modules/once": {
+       "version": "1.4.0",
+       "resolved": "https://registry.npmjs.org/once/-/once-1.4.0.tgz",
+@@ -1364,6 +1479,15 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
++    "node_modules/random-bytes": {
++      "version": "1.0.0",
++      "resolved": "https://registry.npmjs.org/random-bytes/-/random-bytes-1.0.0.tgz",
++      "integrity": "sha512-iv7LhNVO047HzYR3InF6pUcUsPQiHTM1Qal51DcGSuZFBil1aBBWG5eHPNek7bvILMaYJ/8RU1e8w1AMdHmLQQ==",
++      "license": "MIT",
++      "engines": {
++        "node": ">= 0.8"
++      }
++    },
+     "node_modules/range-parser": {
+       "version": "1.3.0",
+       "resolved": "https://registry.npmjs.org/range-parser/-/range-parser-1.3.0.tgz",
+@@ -1468,6 +1592,26 @@
+         "url": "https://opencollective.com/express"
+       }
+     },
++    "node_modules/safe-buffer": {
++      "version": "5.2.1",
++      "resolved": "https://registry.npmjs.org/safe-buffer/-/safe-buffer-5.2.1.tgz",
++      "integrity": "sha512-rp3So07KcdmmKbGvgaNxQSJr7bGVSVk5S9Eq1F+ppbRo70+YeaDxkw5Dd8NPN+GD6bjnYm2VuPuCXmpuYvmCXQ==",
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/feross"
++        },
++        {
++          "type": "patreon",
++          "url": "https://www.patreon.com/feross"
++        },
++        {
++          "type": "consulting",
++          "url": "https://feross.org/support"
++        }
++      ],
++      "license": "MIT"
++    },
+     "node_modules/safer-buffer": {
+       "version": "2.1.2",
+       "resolved": "https://registry.npmjs.org/safer-buffer/-/safer-buffer-2.1.2.tgz",
+@@ -1666,6 +1810,18 @@
+         "url": "https://opencollective.com/express"
+       }
+     },
++    "node_modules/uid-safe": {
++      "version": "2.1.5",
++      "resolved": "https://registry.npmjs.org/uid-safe/-/uid-safe-2.1.5.tgz",
++      "integrity": "sha512-KPHm4VL5dDXKz01UuEd88Df+KzynaohSL9fBh096KWAxSKZQDI2uBrVqtvRM4rwrIrRRKsdLNML/lnaaVSRioA==",
++      "license": "MIT",
++      "dependencies": {
++        "random-bytes": "~1.0.0"
++      },
++      "engines": {
++        "node": ">= 0.8"
++      }
++    },
+     "node_modules/unpipe": {
+       "version": "1.0.0",
+       "resolved": "https://registry.npmjs.org/unpipe/-/unpipe-1.0.0.tgz",
+diff --git a/package.json b/package.json
+index 98712f7..3d05e2e 100644
+--- a/package.json
++++ b/package.json
+@@ -13,6 +13,7 @@
+     "dev:api": "npm run dev -w @fieldnotes/node-api",
+     "dev:web": "npm run dev -w @fieldnotes/react-web",
+     "test": "npm run test -w @fieldnotes/node-api",
+-    "build": "npm run build -w @fieldnotes/react-web"
++    "build": "npm run build -w @fieldnotes/react-web",
++    "start:api": "npm run start -w @fieldnotes/node-api"
+   }
+ }
