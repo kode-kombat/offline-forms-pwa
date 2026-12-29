@@ -1,14 +1,17 @@
-> Corrected checkpoint: `node-react/08-sync-start-v0.1.2`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
+# Part08 — Understand errors and sync the original queue
 
-# Part07 — Retry frozen offline forms after reopening
+Node22.19/Express5 + React19/Vite8. Complete prerequisite is reviewed07 source0b29dc4. This checkpoint adds sequential manual Sync all, explicit status counts/search/filter/pagination, actionable row errors and the last ten local delivery events per snapshot. API shape remains unchanged. Six combined new browser scenario records per390/1440 and nine inherited API/math/browser commands pass. Independent bounded technical review passed after correcting scheduler/batch coordination and interrupted-summary reporting. Portable coordination regression fixtures are included; immutable source delivery, teaching/media/hosting remain separate checks. Teaching/media/hosting/other collection editions are separate and incomplete.
 
-Node22.19/Express5 + React19/Vite8. Starts from the reviewed manual outbox0037b6f. This source adds saved retry deadlines, automatic delivery while the page can run, persisted pause/resume and Retry-After handling. The45file source passed bounded independent local technical review. Source delivery, teaching/movie, hosting and the full collection are separate checks. Other collection editions are unfinished.
+Sync all captures the current original-owner queue once and processes oldest queued work first, awaiting each attempt. It does not disable editing another draft. New snapshots wait for a later manual pass; automatic delivery may process them after the batch. It skips live leases and server-requested minimum waits; manual action may override only client backoff. Rejected snapshots remain blocked. Stop after current attempt retains unattempted rows; the in-flight receipt may still finish. Original server identity is checked before the batch and each send. Another account cannot adopt local work.
+
+Search covers all loaded compact metadata, not only the first twenty visible rows. Status counts include every loaded snapshot. History is bounded to ten local events, not a server audit log or a guarantee of remote acceptance. Older snapshots can have no history. Sent still requires a valid receipt committed locally; a failed delivery retains the same original owner/operation/form/photo bytes. Correct a rejected snapshot with Copy to new draft/new ID.
 
 ```sh
 nvm use
 npm ci
 npm test
 npm run test:scheduler
+npm run test:browser:sync
 npm run build
 SEED_DEMO=1 SERVE_WEB=1 npm run start:api
 ```

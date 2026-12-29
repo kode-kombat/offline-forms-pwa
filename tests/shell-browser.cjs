@@ -90,7 +90,7 @@ async function until(fn, label) {
       await context.setOffline(true);
       await page.reload();
       await page
-        .getByRole('heading', { name: 'Retries that survive reopening.', exact: true })
+        .getByRole('heading', { name: 'Know what synced. Fix what did not.', exact: true })
         .waitFor();
       await page
         .getByText(
@@ -203,7 +203,7 @@ async function until(fn, label) {
     await context.setOffline(true);
     await first.reload();
     await first
-      .getByRole('heading', { name: 'Retries that survive reopening.', exact: true })
+      .getByRole('heading', { name: 'Know what synced. Fix what did not.', exact: true })
       .waitFor();
     await context.setOffline(false);
     await first.close();
@@ -262,7 +262,7 @@ async function until(fn, label) {
       await broken.setOffline(true);
       await failedPage.reload();
       await failedPage
-        .getByRole('heading', { name: 'Retries that survive reopening.', exact: true })
+        .getByRole('heading', { name: 'Know what synced. Fix what did not.', exact: true })
         .waitFor();
       results.push({
         restoredAssetRetryPreparesSuccessfully: true,
