@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
+import { OfflineShell } from './offline-shell.jsx';
 
 let csrfToken;
 async function api(route, body, retry = true) {
@@ -52,12 +53,13 @@ function App() {
   }, []);
   return (
     <main>
-      <p className="eyebrow">FIELDNOTES / PART01 / NODE + REACT</p>
+      <p className="eyebrow">FIELDNOTES / PART02 / NODE + REACT</p>
       <h1>Keep your login after reload.</h1>
       <p className="intro">
         The browser sends its session cookie. The Node server checks the saved session
         before trusting the request.
       </p>
+      <OfflineShell />
       <div role="status">{notice}</div>
       {!ready ? (
         <p>Checking the server session…</p>
@@ -158,8 +160,9 @@ function App() {
         </p>
       </section>
       <aside>
-        This checkpoint teaches online session persistence. Offline forms, photo storage
-        and retry recovery are later features.
+        This checkpoint adds an installable offline interface. Saved form drafts, photo
+        bytes and submission retries are later features. Offline reopening does not
+        authenticate a server request.
       </aside>
     </main>
   );
