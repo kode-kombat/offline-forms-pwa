@@ -684,7 +684,7 @@ export class Fieldnotes {
           attachments.push({ attachmentId: photo.id, name: photo.name, base64 });
         }
         const result = await this.api('submissions', {
-          operationId: crypto.randomUUID(), // Exercise: retry incorrectly invents a new operation.
+          operationId: row.operationId,
           ownerId: row.ownerId,
           form: row.form,
           attachments

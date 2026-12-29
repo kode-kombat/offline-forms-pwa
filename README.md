@@ -1,3 +1,5 @@
+> Corrected checkpoint: `node-react/06-outbox-end-v0.1.2`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
+
 # Part06 — Queue an immutable offline form and retry without duplicates
 
 A standalone Node22.19/Express5 + React19/Vite8 checkpoint. Includes login, protected reference lists, public offline reopening and explicit text/photo draft saves from earlier parts. Node/React source passed bounded independent local technical review. Source delivery, teaching script, video and hosting are separate checks; no finished collection, other stack pairing or production-hosting claim.
