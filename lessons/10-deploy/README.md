@@ -1,6 +1,6 @@
 # 10. Run and recover over HTTPS
 
-[All lessons](../../README.md) · [Video and article](https://kodekombat.com/learn/pwa-local-https-deployment-verification) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/10-deploy-start...node-react/10-deploy-end)
+[All lessons](../../README.md) · [Video and article](https://kodekombat.com/posts/pwa-local-https-deployment-verification) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/10-deploy-start-v0.1.2...node-react/10-deploy-end-v0.1.2)
 
 ## Start here
 
