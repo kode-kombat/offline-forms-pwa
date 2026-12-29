@@ -1,6 +1,6 @@
 # 04. Attach photos offline
 
-[All lessons](../../README.md) · [Video and article](https://kodekombat.com/learn/pwa-offline-photo-attachments) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/04-photos-start...node-react/04-photos-end)
+[All lessons](../../README.md) · [Video and article](https://kodekombat.com/posts/pwa-offline-photo-attachments) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/04-photos-start-v0.1.3...node-react/04-photos-end-v0.1.2)
 
 ## Start here
 
