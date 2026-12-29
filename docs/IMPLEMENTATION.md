@@ -1,9 +1,23 @@
-# Part01 checkpoint boundary
+# Part03 implementation boundary
 
-This end checkpoint adds only online Node/React session login, reload restoration, protected reference access and logout to the working foundation. It deliberately does not include offline forms/photos/outbox/renewal. Run the README commands independently; six API tests and the built app verify this feature. Creator browser checks at390/1440 include a real server-process restart with stable SQLite and session secret.
+Start95607433248c46bfdf3bb4816663ebe745790775: complete offline shell. This local checkpoint adds text drafts and a single original-owner local workspace. No form delivery/photos yet.
 
-A session is server authorization, not a saved browser display name. SQLite, established express-session/CSRF middleware and the supplied adapter are shown explicitly in the lesson. Public production hosting and later features are separate work. One eventual collection contains every approved edition; pricing/publication remain unselected.
+The Node API retains Express sessions/CSRF, persistent SQLite and network-only private routes. React renders the framework-independent engine; component state is not the persistence authority. Local save and server verification have separate statuses.
 
-## Part02 shell boundary
+## Storage
 
-The build plugin in apps/react-web/vite.config.js fingerprints emitted JS/CSS and install assets into a public-only cache. offline-shell.jsx observes real worker control, waiting updates and failed installation. Updates wait for existing clients, then delete only older fieldnotes-shell caches. Private API and mutations always require the network. The source deliberately adds no saved identity, drafts or photos at this checkpoint.
+IndexedDB version2 contains records and record_summaries. Every record change updates its summary atomically. Summaries omit notes and image bytes; selected drafts load full bodies. The UI shows20 rows, but still reads/sorts all summaries: this is not unbounded-storage scalability certification.
+
+Ordinary writes atomically check owner/unlocked state and revision. Completion, not request success, earns Saved. Failed/blocked database opening can be retried; old connections close on version change. Quota/abort preserve dirty text.
+
+## Identity and editing
+
+Save increments revision. Conflicts fail without overwriting; Save separate copy gets a new ID. New/open refuse dirty-text loss. Session checks preserve active edits. Busy local operations disable editing.
+
+Local unlocked identity grants no server authority. Logout saves dirty text, locks locally, and defers unreachable server revocation. Reopening locked work never trusts the cookie to unlock automatically. Another account cannot adopt records. Web Locks serialize identity changes; an IndexedDB lease is the fallback. BroadcastChannel/periodic/visibility checks reconcile tabs. A lock-triggered emergency copy cannot overwrite another tab's accepted revision; failure leaves text visible.
+
+## Earlier guarantees
+
+Build-fingerprinted public worker, waiting updates, missing-asset404, origin/CSRF and API cache exclusions remain. The shell test uses current draft UI headings/controls. Its cleanup touches shell caches, not draft storage.
+
+Independent technical revision2 passes the bounded local implementation. Fresh source delivery, companion deployment, coding-video review and owner approval remain separate gates; a source pass alone does not complete the tutorial.

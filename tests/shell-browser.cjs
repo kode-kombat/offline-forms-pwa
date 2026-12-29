@@ -84,20 +84,24 @@ async function until(fn, label) {
       await page.getByLabel('Username', { exact: true }).fill('Holmes');
       await page.getByLabel('Password', { exact: true }).fill('community-demo-2026');
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-      await page.getByRole('heading', { name: 'Signed in as Holmes' }).waitFor();
+      await page
+        .getByRole('heading', { name: 'Server session checked: Holmes' })
+        .waitFor();
       await context.setOffline(true);
       await page.reload();
       await page
-        .getByRole('heading', { name: 'Keep your login after reload.', exact: true })
+        .getByRole('heading', { name: 'Save a draft on this device.', exact: true })
         .waitFor();
       await page
         .getByText(
-          'Offline: the interface reopened, but server identity cannot be checked.',
+          'Could not reach the server. Local save status is shown separately.',
           { exact: false }
         )
         .waitFor();
       assert(
-        !(await page.getByRole('heading', { name: 'Signed in as Holmes' }).count()),
+        !(await page
+          .getByRole('heading', { name: 'Server session checked: Holmes' })
+          .count()),
         'Offline shell falsely authenticated'
       );
       const api = await page.evaluate(async () => {
@@ -139,14 +143,23 @@ async function until(fn, label) {
         'Horizontal page overflow'
       );
       await context.setOffline(false);
-      await page.getByRole('button', { name: 'Check session', exact: true }).click();
-      await page.getByRole('heading', { name: 'Signed in as Holmes' }).waitFor();
-      await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-      await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
       await page
-        .getByRole('button', { name: 'Check protected endpoint', exact: true })
+        .getByRole('button', { name: 'Check server session', exact: true })
         .click();
-      await page.getByLabel('Actual API response').filter({ hasText: '401' }).waitFor();
+      await page
+        .getByRole('heading', { name: 'Server session checked: Holmes' })
+        .waitFor();
+      await page
+        .getByRole('button', { name: 'Sign out and lock', exact: true })
+        .click();
+      await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
+      const protectedStatus = await page.evaluate(
+        async () => (await fetch('/api/lookups', { cache: 'no-store' })).status
+      );
+      assert(
+        protectedStatus === 401,
+        'Server still permits protected requests after sign-out'
+      );
       results.push({
         width,
         manifestAndIcons: true,
@@ -190,7 +203,7 @@ async function until(fn, label) {
     await context.setOffline(true);
     await first.reload();
     await first
-      .getByRole('heading', { name: 'Keep your login after reload.', exact: true })
+      .getByRole('heading', { name: 'Save a draft on this device.', exact: true })
       .waitFor();
     await context.setOffline(false);
     await first.close();
@@ -249,7 +262,7 @@ async function until(fn, label) {
       await broken.setOffline(true);
       await failedPage.reload();
       await failedPage
-        .getByRole('heading', { name: 'Keep your login after reload.', exact: true })
+        .getByRole('heading', { name: 'Save a draft on this device.', exact: true })
         .waitFor();
       results.push({
         restoredAssetRetryPreparesSuccessfully: true,
