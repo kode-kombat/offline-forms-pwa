@@ -1,0 +1,22 @@
+diff --git a/packages/offline-core/engine.js b/packages/offline-core/engine.js
+index ced4e8f..18e1d0c 100644
+--- a/packages/offline-core/engine.js
++++ b/packages/offline-core/engine.js
+@@ -141,7 +141,16 @@ export class Fieldnotes {
+         'connection'
+       );
+     if (data.csrfToken) this.csrf = data.csrfToken;
+-    // Exercise: renew eligible server access once before replaying this original request.
++    const mayRenew = retry && !['renew', 'login', 'logout'].includes(route);
++    if (
++      mayRenew &&
++      ((response.status === 401 && data.error?.code === 'access_expired') ||
++        (response.ok && route === 'session' && data.renewalAvailable === true))
++    ) {
++      await this.renewAuthority();
++      return this.api(route, body, false);
++    }
++
+     if (!response.ok) {
+       if (
+         (response.status === 401 && route !== 'login') ||
