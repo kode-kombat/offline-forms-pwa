@@ -182,7 +182,7 @@ export function mountSubmissions(app, db, beforeAcknowledgement) {
         }
       }
       // Recheck after asynchronous image decoding: another request may have committed.
-      const commit = () => { // Exercise: report/photo writes are not grouped yet.
+      const commit = db.transaction(() => {
         const prior = db
           .prepare(
             'SELECT id,fingerprint FROM reports WHERE owner_id=? AND operation_id=?'
@@ -210,7 +210,7 @@ export function mountSubmissions(app, db, beforeAcknowledgement) {
             'INSERT INTO attachments(report_id,attachment_id,name,media_type,bytes) VALUES(?,?,?,?,?)'
           ).run(insert.lastInsertRowid, a.attachmentId, a.name, a.mediaType, a.bytes);
         return { id: insert.lastInsertRowid, duplicate: false };
-      };
+      });
       const result = commit();
       if (result.conflict)
         return fail(
