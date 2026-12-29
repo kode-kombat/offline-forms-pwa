@@ -1,52 +1,48 @@
-# Lesson 05: detailed coding notes
+# 05. Cache dropdown choices — file-by-file guide
 
-[Start here](README.md) for public-repository setup, ordered changes and final corrections. The scene notes below describe the recorded exercises; some intermediate states deliberately fail. The final step and finish branch contain the reviewed source.
+[Setup and ordered changes](README.md) · [Starter](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/05-references-start) · [Finished code](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/05-references-end-v0.1.2)
 
-# Part05 exact source-action contract
+Start with this lesson’s README. Keep its numbered changes beside your editor. Each change links to a patch and a complete source checkpoint; do one change, inspect the browser, then continue. You do not need private recording tools, rehearsal diagnostics or any purchase.
 
-Pinned c0af536a52bc516f5c5be6dedccf215dc9263924/start05-references-v0.1.0 → a806aca08b6621d3e1f1f6c9042f5c7d48eba6ff/end05-references-v0.1.0. Use exact full tag names in checkpoints.json. Only owned recording clone/browser/fixture servers may change. Normal app data and owner profiles remain untouched. Independent source-plan/producer review precedes recording; exact movie review follows.
+The reviewed finish is `node-react/05-references-end-v0.1.2` at `af9aadd2cb5c376e365d9d3f77202d16d62c20ed`. The immutable start is `node-react/05-references-start-v0.1.2`. Use the final correction step in the ordered guide even if an earlier exercise appears to work: intermediate exercise states deliberately contain bugs and can predate the navigation-safety correction.
 
-01 separate completed-source origin: label Finished checkpoint preview; actual public-shell readiness, real login, explicit domain download, location/room/category selection, notes/photo if shown, Save, genuine Offline emulation/reload and actual restored choices. Show local workspace versus server verification honestly. Restore network controls afterward; no JS navigator substitution.
+## What to implement and why
 
-02 clone the supplied bundle into a fresh owned fieldnotes directory, select node-react/05-references-start-v0.1.2, create lesson-05-work, nvm use/node --version/npm ci/npm test. Hold seven passes before a separate successful build. Introduce recording-only port versus ordinary54260, start only the owned built API and show the existing complete photo-draft prerequisite. Inspect actual authenticated /api/lookups source: backend fixture already exists, it is not a new route being typed here.
+### 1. Validate downloaded choices
 
-03 label complete provided helpers from03-provided-exercise: schema whitelist, guarded transaction helper, engine/UI/test/CSS changes. Define reference set, parent/dependent field, original local owner, server validation, committed transaction and browser quota before meaningful use. The worker's public Cache Storage, React memory and explicit IndexedDB reference record are different. The two missing lines are deliberate exercises, not finished behavior.
+Open [`packages/offline-core/references.js`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/05-references-end-v0.1.2/packages/offline-core/references.js).
 
-04 authored AI prompt/weak answer/follow-up, labeled not live. A weak suggestion caches all API responses or sets only React readiness. Inspect the actual worker API bypass and request no-store. Execute node ../diagnostics/reference-proof.cjs cache from the built03state with PROOF_FILE targeting its own ignored output. Require actual specific AssertionError plus claimed-ready/absent-cache/offline-disabled and retained notes. Compact readback may extract only actual generated fields/log; do not fabricate a result card.
+Parse the protected reference payload before saving it. Invalid or incomplete data must not replace the last usable set. Keep owner, version and download-time information with a successfully committed reference set.
 
-In packages/offline-core/engine.js replace exactly:
+### 2. Commit the reference set
 
-```js
-// Exercise: commit accepted lists before reporting offline readiness.
+Open [`packages/offline-core/storage.js`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/05-references-end-v0.1.2/packages/offline-core/storage.js).
+
+Wait for durable storage before reporting that lists are downloaded. Keep reference data associated with the verified account. Offline mode can use committed choices, but it cannot fetch a new protected list.
+
+### 3. Reset dependent choices
+
+Open [`apps/react-web/src/offline-shell.jsx`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/05-references-end-v0.1.2/apps/react-web/src/offline-shell.jsx).
+
+When the location changes, clear a room that no longer belongs to that location. Preserve unrelated dirty notes. Test a failed refresh, then reconnect and explicitly refresh again; a recovered session alone is not proof that a reference download succeeded.
+
+## Check the result before continuing
+
+Download lists online, fill dependent location/room fields, then work offline. Change the location and confirm the old room is cleared. A failed refresh should retain usable committed choices and your unrelated notes.
+
+From the finished checkpoint, run:
+
+```sh
+npm ci
+npm test
+npm run build
+npx playwright install chrome
+npm run test:browser:references
+npm run test:browser:navigation
 ```
 
-with:
+Run browser fixtures sequentially after stopping your manual demo. The fixtures use their own test data and servers. HTTPS tests have the additional prerequisites explained in DEPLOYMENT.md; they are not a replacement for a real production deployment.
 
-```js
-await putReferenceSet(ownerId, value);
-```
+## Read the code without keeping up with typing
 
-Keep parsing, the original unlocked-owner transaction guard, completion/error semantics and old-cache preservation. Build, safely activate the new public interface without clearing drafts, rerun the same cache diagnostic and require actual PASS, committed owner/version and usable offline choices. The parent exercise still remains.
-
-05 native actual dependent choice failure and typed reset. Download the lists after the rebuilt interface is ready, select hall/Kitchen/Lighting and change Location to library. The intermediate keeps Kitchen as an unavailable old value; show that actual value and preserved notes. Run the provided parent diagnostic and show its actual failed empty-room assertion.
-
-In engine.edit replace the exercise form property:
-
-```js
-[field]: value // Exercise: changing the parent does not reset room yet.
-```
-
-with:
-
-```js
-[field]: value,
-...(field === 'location' ? { room: '' } : {})
-```
-
-The exact formatted engine must match05-end after both typed edits. Build/safely activate without clearing data. Rerun parent diagnostic; require actual locationlibrary, roomempty, categoryLighting, unchanged notes, Unsaved changes and PASS. Native manual location change must show the room cleared; choose an available new room, Save and reload offline. Cache refresh is a separate operation that retains removed values visibly. Opaque retrieval question follows script with read+6quiet then answer.
-
-06 actual native offline refresh failure keeps committed lists and dirty notes. Restore connection, Check server session without replacing text or pretending a list refresh succeeded, then explicitly Refresh lists and show its own recovered status. No fake HTTP status for network failure. Define stale version/time as a reminder rather than server authority. Missing/removed/401/quota/other-tab variations in complex journeys are provided automation, not claimed manual footage.
-
-07 execute real reference command plus inherited photo/draft/storage/shell suites with actual exit0 and fresh proof files; archive any previous outputs first. Read both reference and reference-recovery JSON, identifying real25cases/view and scope. Use a provided runner to capture actual npm exit codes if helpful. Preserve unrelated save warnings during accepted reference updates. Tests are local Chrome viewports, not phone/Safari, indefinite storage or exhaustive concurrency proof.
-
-08 actual whole intended-source staging and start diff; git diff --cached --exit-code node-react/05-references-end-v0.1.2 must be empty/exit0 including new files. Runtime data/secret/capture overrides stay ignored. Separate fresh clone/dedicated terminal selects endtag, locked install, seven API passes held before successful build. Producer must observe actual completion, not infer it from a command being sent. Closing opaque question/read+6quiet/answer and next exercises follow script. No owner approval, narration or YouTube/Gumroad publication is implied.
+Open [FEATURE.patch](FEATURE.patch) for the entire lesson, or one numbered patch from the setup guide for a smaller change. The complete-file links show the surrounding imports, functions and event handlers. Keep your edits on your own branch, and use a separate worktree if you want to inspect a different checkpoint without disturbing them.

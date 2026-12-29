@@ -1,43 +1,48 @@
-# Lesson 04: detailed coding notes
+# 04. Attach photos offline — file-by-file guide
 
-[Start here](README.md) for public-repository setup, ordered changes and final corrections. The scene notes below describe the recorded exercises; some intermediate states deliberately fail. The final step and finish branch contain the reviewed source.
+[Setup and ordered changes](README.md) · [Starter](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/04-photos-start) · [Finished code](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/04-photos-end-v0.1.2)
 
-# Part04 exact source-action contract
+Start with this lesson’s README. Keep its numbered changes beside your editor. Each change links to a patch and a complete source checkpoint; do one change, inspect the browser, then continue. You do not need private recording tools, rehearsal diagnostics or any purchase.
 
-Pinned start94a6a191b3c4c8e84248b34596cd7d69e025d283/tag node-react/04-photos-start-v0.1.3; endc0af536a52bc516f5c5be6dedccf215dc9263924/tag node-react/04-photos-end-v0.1.2. Complete states/checkpoints bind actual files. Only isolated recording clones, browser targets and fixture servers may change. Original app data/owner browser remain untouched. Freeze and independently review script/actions before capture; encoded review follows separately.
+The reviewed finish is `node-react/04-photos-end-v0.1.2` at `54743719fb008bf8867ac30393cb34686da8cd70`. The immutable start is `node-react/04-photos-start-v0.1.3`. Use the final correction step in the ordered guide even if an earlier exercise appears to work: intermediate exercise states deliberately contain bugs and can predate the navigation-safety correction.
 
-01 uses a separate completed source checkout and synthetic origin to show actual Unsaved selection, committed save, genuine offline reload and decoded image. Do not count an img element as render proof; naturalWidth must be positive. Restore real network controls afterward; never override navigator properties.
+## What to implement and why
 
-02 clones the supplied bundle into a new owned fieldnotes directory, selects start tag, creates lesson-04-work, uses Node22.19, locked install, actual seven API tests and build. Hold test and build summaries separately. Introduce any recording-only port and start only the owned API. Demonstrate the complete prerequisite without photos.
+### 1. Validate and retain image bytes
 
-03 copies changed complete helpers/UI/engine/tests/fixtures from03-provided-exercise, labeling supplied source. Binary fixtures are original synthetic files, not typed text. Define ArrayBuffer/Blob/objectURL, product byte/count/pixel limits, actual decoding, whole-selection acceptance and explicit Save. Preserve backend origin/CSRF and original-owner/revision/transaction logic.
+Open [`packages/offline-core/photos.js`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/04-photos-end-v0.1.2/packages/offline-core/photos.js).
 
-04 types three exact replacements in apps/react-web/src/main.jsx:
+Read preparePhotos and the actual size/type/dimension limits before wiring the file input. Keep the selected Blob and metadata with the draft. A filename or temporary preview URL cannot reconstruct the photo after reopening the app.
 
-```js
-engine.notify('Exercise: connect selected photo bytes.');
-// becomes:
-run(() => engine.addPhotos(files));
+### 2. Manage preview lifetime
 
-const next = ''; // Exercise: create a preview from stored bytes.
-// becomes:
-const next = URL.createObjectURL(new Blob([photo.bytes], { type: photo.type }));
+Open [`apps/react-web/src/offline-shell.jsx`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/04-photos-end-v0.1.2/apps/react-web/src/offline-shell.jsx).
 
-return () => {}; // Exercise: release its temporary URL.
-// becomes:
-return () => URL.revokeObjectURL(next);
+Connect file selection and display Blob previews. Release object URLs when a preview is replaced or unmounted; do not revoke the active image before it is displayed. Allow selecting the same file again by resetting the file input appropriately.
+
+### 3. Allow only the needed preview source
+
+Open [`apps/node-api/src/app.mjs`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/04-photos-end-v0.1.2/apps/node-api/src/app.mjs).
+
+If the preview is blocked, inspect the image Content Security Policy. Permit Blob images for previews without broadly disabling the policy. Save, reload offline, reopen the draft and verify the image comes from stored bytes rather than an old temporary URL.
+
+## Check the result before continuing
+
+Attach the supplied synthetic fixture or your own harmless image, save, reload offline and reopen it. Try an invalid or oversized file and confirm an error is shown without destroying the existing draft.
+
+From the finished checkpoint, run:
+
+```sh
+npm ci
+npm test
+npm run build
+npx playwright install chrome
+npm run test:browser:photos
+npm run test:browser:navigation
 ```
 
-Keep file-input reset and effect dependencies. The resulting frontend matches04-preview-blocked exactly; its API still blocks Blob images. Build/safely activate the current public shell, restart owned backend if its code changed, then choose actual fixture. Show actual failed preview. Opaque question/answer follows script; do not reveal an answer during the six quiet seconds.
+Run browser fixtures sequentially after stopping your manual demo. The fixtures use their own test data and servers. HTTPS tests have the additional prerequisites explained in DEPLOYMENT.md; they are not a replacement for a real production deployment.
 
-After04’s question, commit the synthetic notes/photo despite the blocked display, reload genuinely offline and show the still-blocked cached policy. Restore connection. This is the before-state for native same-origin policy recovery.
+## Read the code without keeping up with typing
 
-05 shows authored AI prompt/weak answer/follow-up, explicitly not a live exchange. Run diagnostics/photo-preview-proof.cjs through the ../diagnostics path in the archive. Require actual specific negative assertion plus zero natural width/img-src violation. Show the separate automated browser identity honestly. Type only the actual header's img-src 'self' to img-src 'self' blob:. Other policy directives remain identical to start; scripts self-only and objects blocked.
-
-Run SHELL_VERSION=photo-policy-v1 npm run build, restart the owned API, reconnect/check registration, close owned client views for safe worker activation, reopen and wait for current readiness. Do not delete IDB. This refreshes cached HTML response policy too. Rerun the exact isolated diagnostic, require actual PASS marker, positive naturalWidth, no image-policy violations and Unsaved status. Also reload that same native origin offline, showing the previously committed image now decoded and the original notes retained without file reselection or data clearing. policy-update-rehearsal.json separately proves same-origin old-cache→new-version→offline photo recovery with notes retained; do not present that JSON as manually filmed actions. Final source bytes now match05-end.
-
-06 films native actual select/save/offline reload and explicit remove/save/offline reload. Save waits for actual transaction completion; API session check does not replace dirty text. Camera/HEIC/EXIF/physical-device/indefinite-storage support is not implied.
-
-07 opens provided tests, archives any previous proof result, executes current photo and inherited draft/storage/shell suites and reads newly produced results. Explain automated cases as automation. Require meaningful actual outputs, not an npm lifecycle tail. Complete staged source comparison includes new files and must equal exact end tag. Use separate fresh clone and dedicated terminal/absolute cwd for actual install/seven passes/build. No runtime database, secret or capture override enters staged source.
-
-Final question/quiet/answer and next exercises follow script. Exact encoded timing, caption visibility, failure proof, updated worker activation, source equality and Studio playback all remain mandatory media/delivery gates. No narration purchase, owner approval or public publication is granted.
+Open [FEATURE.patch](FEATURE.patch) for the entire lesson, or one numbered patch from the setup guide for a smaller change. The complete-file links show the surrounding imports, functions and event handlers. Keep your edits on your own branch, and use a separate worktree if you want to inspect a different checkpoint without disturbing them.

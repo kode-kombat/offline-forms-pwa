@@ -1,29 +1,48 @@
-# Lesson 06: detailed coding notes
+# 06. Queue submissions without duplicates — file-by-file guide
 
-[Start here](README.md) for public-repository setup, ordered changes and final corrections. The scene notes below describe the recorded exercises; some intermediate states deliberately fail. The final step and finish branch contain the reviewed source.
+[Setup and ordered changes](README.md) · [Starter](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/06-outbox-start) · [Finished code](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/06-outbox-end-v0.1.2)
 
-# Part06 ordered actual source/action plan
+Start with this lesson’s README. Keep its numbered changes beside your editor. Each change links to a patch and a complete source checkpoint; do one change, inspect the browser, then continue. You do not need private recording tools, rehearsal diagnostics or any purchase.
 
-Exact starta806aca08b6621d3e1f1f6c9042f5c7d48eba6ff/tag node-react/06-outbox-start-v0.1.2; end0037b6f7744c7ba8ef777021df4b1b873363ea45/tag node-react/06-outbox-end-v0.1.2.42file reviewed end. stages.json binds all four states; rehearsal.json/log and per-stage actual JSON/logs bind fresh Node22/Chrome execution. This plan is source review input, not an encoded-media pass.
+The reviewed finish is `node-react/06-outbox-end-v0.1.2` at `b5e0a5d952bffe1e09625e8ab150043cb8f9a98f`. The immutable start is `node-react/06-outbox-start-v0.1.2`. Use the final correction step in the ordered guide even if an earlier exercise appears to work: intermediate exercise states deliberately contain bugs and can predate the navigation-safety correction.
 
-Use only isolated recording VS Code TextEditor/named terminals and its pinned native browser target. File edits are real saved files; terminal commands target explicit named terminals/absolute cwd. Preserve prior recordings and failures with unique take/proof names. Caption interval >=4s+.3s/word; opaque questions add six quiet seconds. Supplied helpers and authored AI text are explicitly labeled. No invented results, private photo data, live-AI claim or screenshot polling.
+## What to implement and why
 
-01 finished preview: own exact-end checkout54292, public-shell readiness, Holmes login, protected lists download, actual filled report/originalPNG. Genuine browser Offline emulation; Queue immutable snapshot; hold queued ID/photo count and separate blank editor. Reload offline, hold same actual queued ID. Edit+Save a different draft; frozen original remains. Reconnect/check actual server account and manual Send; hold actual receipt/Sent. No lost-response claim in this native preview. Restore network before stopping.
+### 1. Freeze the queued submission
 
-02 prerequisite: show extracted START-HERE; clone source/offline-forms-kit.bundle fieldnotes, detached start tag, lesson-06-work branch, nvm use/node version/full npm ci. Hold seven actual completed starter API passes then completed build. Start only owned built API54294 with its explicit cwd; ordinary54260 untouched. Explain standalone auth/offline/text/photo/choices prerequisite, fictional credentials and original-account limitation.
+Open [`packages/offline-core/engine.js`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/06-outbox-end-v0.1.2/packages/offline-core/engine.js).
 
-03 supplied stage: copy changed full files from03-provided-exercise (including new modules, package/lockfile, tests and docs); original fixture binaries are already in start. Label both named defects and that this is unfinished source. Stop only owned API. Run full npm ci and visibly wait; new backend's pinned Sharp must be installed before restarting. Build, restart actual backend and activate new public worker safely without clearing useful data. Inspect original-owner guarded queue conversion, compact summaries, real server validation and count/byte/pixel limits. Explain original operation ID and receipt before use. The unfinished API suite has exactly one intentional rollback failure; do not mislabel it as14passes. Do not submit a useful native report using the deliberately broken state.
+Keep Save and Queue separate. Queue creates a stable operation ID and immutable snapshot of form/photo bytes belonging to the original account. A later retry sends that same ID and body; it must not silently pick up edits from a different draft.
 
-04 atomic exercise: native view about:blank, supplied separate atomic diagnostic. Capture actual500 plus report1/photo1 after SQL abort and specific partial-write assertion; distinguish isolated fixture from native data. In apps/node-api/src/submissions.mjs type the real `db.transaction` wrapper opening and closing around existing report+photo writes, matching04-atomic-server exactly. Preserve unique owner/operation key and inside-transaction recheck after decode. Restart owned API for changed backend code. Repeat same separate diagnostic; require actual500+0/0 rollback, then actual200+report1/photo2 after removing trigger, equal original photo hashes and actualPASS. Read compact actual JSON/log fields from show-outbox-proof. Opaque question about whether a report insert proves every photo stored; answer only after reading+sixquiet.
+### 2. Make server writes atomic and idempotent
 
-05 retry exercise and authored AI: show complete authored prompt/weak answer/follow-up (no live model). Separate duplicate diagnostic uses actual built React and temporary Node/SQLite. It queues one original report/photo, edits/saves another draft, drops every genuine acknowledgement until first attempt ends, then restores them for manual retry. Hold original queued ID, distinct transmitted IDs, actual1→2report/photo counts, original saved notes vs different editor text, photo hash equality, Sent status and specific duplicate-safety assertion. A single dropped socket can be transparently retried; no invented network HTTP status.
+Open [`apps/node-api/src/submissions.mjs`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/06-outbox-end-v0.1.2/apps/node-api/src/submissions.mjs).
 
-Type `operationId: row.operationId` in packages/offline-core/engine.js in place of the deliberate new UUID. Complete engine must match exact05-end bytes. Build/safely activate public update, preserve IndexedDB, rerun identical temporary duplicate diagnostic; require original queued ID equals sole transmitted ID, actual1→1report/photo counts, one receipt, exact original notes/photo bytes and local Sent, actualPASS. Do not replace queue/form contents to pass. Correcting server validation means a new draft/newID later.
+Store a report and its photo rows in one database transaction. Use the original owner and operation ID to recognize an accepted retry. A dropped HTTP response can leave the client uncertain even though the server already committed the report.
 
-06 native independence/reauth: use owned actual final app. Queue valid original report/photo, preserve another draft's dirty/saved text separately, go genuinely offline/reload, show actual queued snapshot still present. Reconnect and use explicitly identified disposable real cookie-expiry/removal fixture. Manual Send moves original row to needs-sign-in/auth without losing original ID/photo. Original-owner login does not auto-send here; manual Send then actualreceipt/Sent. Distinguish manual feature from later timer/renewal. Use separate readable holds for Notes and queued ID/receipt, not captions claiming unseen text. Complex receipt-quota/rejected-choice/lease/busy-receiver cases are clearly automated variants in07, not invented native actions.
+### 3. Persist the local receipt
 
-07 full checks: actual14finished API tests; wait for complete14pass/0fail before nextcommand. Run real `test:browser:outbox` (main9+concurrency6 per390/1440) and read its fresh proof, including queue abort, exact binary data, lost acknowledgements, failed local receipt commit, original-owner auth, rejected data correction, stale-tab preservation, held response lease, busy receiver success/failure and already-sent manual view refresh. Real API/suite exit status must0. Run actual inherited reference/photo/draft/storage/shell commands; each must complete0 with fresh result files. Preserve useful records and mark all injections/local Chrome coverage honestly; not physical/Safari/exhaustive/indefinite/closed-phone certification. Final request statuses/row error meanings are plain user actions, not fictitious transport codes.
+Open [`packages/offline-core/storage.js`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/06-outbox-end-v0.1.2/packages/offline-core/storage.js).
 
-Show actual complete start Git diff and exact staged `--exit-code` against end tag, including new files. Runtime DB/secrets ignored. Another fresh supplied-bundle clone in its own terminal/absolute cwd selects finished immutable tag, full npm ci, actual14passes and separate successful build with readable completed summaries. Compare exported42hashes and stageend tree, not just two edited lines. Preserve all historical Django files and previous candidates.
+Keep the row queued or unconfirmed until a valid receipt is committed locally. Repeating a send should recover the existing server receipt, not create a second report. Keep the separate editor draft intact while inspecting the queue.
 
-08 opaque question: what remains unchanged after an accepted report loses its acknowledgement? Hold reading+sixquiet before answer: original owner/ID/form/photo bytes; retry it, accept existing receipt, markSent after localcommit. Next action actual supplied diagnostics/offlinequeue exercise without clearing work; next lesson persisted scheduling/reopening reconcile. Public code complete, one planned whole collection, no product/video publication or owner approval.
+## Check the result before continuing
+
+Queue while offline, reconnect and send. Retry the same operation after an uncertain response. Verify one accepted report with its photo bytes and a committed local receipt; the next editable draft must stay separate.
+
+From the finished checkpoint, run:
+
+```sh
+npm ci
+npm test
+npm run build
+npx playwright install chrome
+npm run test:browser:outbox
+npm run test:browser:navigation
+```
+
+Run browser fixtures sequentially after stopping your manual demo. The fixtures use their own test data and servers. HTTPS tests have the additional prerequisites explained in DEPLOYMENT.md; they are not a replacement for a real production deployment.
+
+## Read the code without keeping up with typing
+
+Open [FEATURE.patch](FEATURE.patch) for the entire lesson, or one numbered patch from the setup guide for a smaller change. The complete-file links show the surrounding imports, functions and event handlers. Keep your edits on your own branch, and use a separate worktree if you want to inspect a different checkpoint without disturbing them.
