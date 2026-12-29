@@ -364,7 +364,7 @@ export class Fieldnotes {
     await this.loadReferences();
     await this.loadSyncSettings();
     if (authenticated) {
-      // Exercise: make original-owner auth snapshots eligible after verified login.
+      await this.resumeOriginalAuthRows(user.id);
       if (['error', 'needs-login'].includes(this.snapshot.authorityState))
         this.set({
           authorityState: 'verified',
