@@ -32,16 +32,26 @@ export function openDatabase(filename) {
   `);
   return db;
 }
+export function createUser(db, username, password) {
+  if (
+    typeof username !== 'string' ||
+    !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(username)
+  )
+    throw Error('Username must be1–100 letters, digits, dots, underscores or hyphens.');
+  if (typeof password !== 'string' || password.length < 16 || password.length > 1024)
+    throw Error('Use a unique password of16–1024 characters.');
+  const salt = randomBytes(16).toString('hex');
+  const verifier = scryptSync(password, salt, 64).toString('hex');
+  // UNIQUE username deliberately rejects replacement of an existing account.
+  const result = db
+    .prepare('INSERT INTO users(username,salt,verifier) VALUES(?,?,?)')
+    .run(username, salt, verifier);
+  return { id: String(result.lastInsertRowid), name: username };
+}
 export function seedDemo(db) {
   for (const username of ['Holmes', 'Watson']) {
     if (db.prepare('SELECT id FROM users WHERE username=?').get(username)) continue;
-    const salt = randomBytes(16).toString('hex');
-    const verifier = scryptSync('community-demo-2026', salt, 64).toString('hex');
-    db.prepare('INSERT INTO users(username,salt,verifier) VALUES(?,?,?)').run(
-      username,
-      salt,
-      verifier
-    );
+    createUser(db, username, 'community-demo-2026');
   }
 }
 export function authenticate(db, username, password) {

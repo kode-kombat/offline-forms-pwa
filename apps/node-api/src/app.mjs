@@ -25,6 +25,20 @@ export function createApp(options = {}) {
     accessDurationMs > 86400000
   )
     throw Error('Access duration must be between1ms and one day.');
+  if (production) {
+    let canonical;
+    try {
+      canonical = new URL(options.origin);
+    } catch {
+      throw Error('Production requires canonical HTTPS APP_ORIGIN.');
+    }
+    if (canonical.protocol !== 'https:' || canonical.origin !== options.origin)
+      throw Error('Production requires canonical HTTPS APP_ORIGIN.');
+    if (demo || options.testMode)
+      throw Error('Production must not seed demo accounts or enable test mode.');
+    if (trustProxy !== 'loopback')
+      throw Error('Production recipe requires a trusted loopback reverse proxy.');
+  }
   const db = openDatabase(database);
   if (demo) seedDemo(db);
   const store = new SQLiteSessions(db),
@@ -35,7 +49,7 @@ export function createApp(options = {}) {
     db.close();
   };
   app.disable('x-powered-by');
-  if (trustProxy) app.set('trust proxy', 1);
+  if (trustProxy) app.set('trust proxy', trustProxy === 'loopback' ? 'loopback' : 1);
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
     if (req.path === '/api' || req.path.startsWith('/api/'))
@@ -65,6 +79,18 @@ export function createApp(options = {}) {
         .set('Allow', method)
         .status(405)
         .json({ error: { code: 'method', message: 'Method not allowed.' } });
+    next();
+  });
+  app.use((req, res, next) => {
+    if (production && (!req.secure || req.get('host') !== new URL(options.origin).host))
+      return res
+        .status(403)
+        .json({
+          error: {
+            code: 'https_origin',
+            message: 'Use this application’s canonical HTTPS origin.'
+          }
+        });
     next();
   });
   const smallJSON = express.json({ limit: '16kb' });
@@ -146,11 +172,9 @@ export function createApp(options = {}) {
   // There is no bearer/refresh credential stored in browser JavaScript or public cache.
   app.post('/api/renew', async (req, res) => {
     if (!req.session.user)
-      return res
-        .status(401)
-        .json({
-          error: { code: 'auth', message: 'Sign in again to renew server access.' }
-        });
+      return res.status(401).json({
+        error: { code: 'auth', message: 'Sign in again to renew server access.' }
+      });
     req.session.accessUntil = Date.now() + accessDurationMs;
     const csrfToken = generateToken(req);
     await new Promise((resolve, reject) =>
@@ -172,23 +196,19 @@ export function createApp(options = {}) {
   });
   app.use('/api', (req, res, next) => {
     if (!req.session.user)
-      return res
-        .status(401)
-        .json({
-          error: {
-            code: 'auth',
-            message: 'Sign in before accessing saved reports and choices.'
-          }
-        });
+      return res.status(401).json({
+        error: {
+          code: 'auth',
+          message: 'Sign in before accessing saved reports and choices.'
+        }
+      });
     if (!currentAccess(req))
-      return res
-        .status(401)
-        .json({
-          error: {
-            code: 'access_expired',
-            message: 'Short server access expired. Renew this session or sign in again.'
-          }
-        });
+      return res.status(401).json({
+        error: {
+          code: 'access_expired',
+          message: 'Short server access expired. Renew this session or sign in again.'
+        }
+      });
     next();
   });
   app.get('/api/lookups', (req, res) => {

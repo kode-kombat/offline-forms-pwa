@@ -1,25 +1,19 @@
-> Corrected checkpoint: `node-react/10-deploy-start-v0.1.2`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
+# Part10 — Run, restart and recover the Node/React PWA
 
-# Part09 — Renew server access and resume the original queue
+Complete Node22.19/Express5 + React19/Vite8 source includes earlier login, offline shell, local text/photo drafts, protected dependent lists, immutable outbox, retries, manual dashboard and session recovery. Previous episodes and purchases are optional. One original local account; account switching belongs to the same planned collection and remains separate implementation work.
 
-Node22.19/Express5 + React19/Vite8. Complete prerequisite is reviewed08 source0698998. This checkpoint uses the established server-side session/HttpOnly cookie with a short server-checked access window (five minutes by default), CSRF-protected session renewal and original-owner auth-row resumption. It does not store bearer or refresh credentials in JavaScript, IndexedDB or the public worker. Sixteen API tests and seven authority/relogin browser scenario records per390/1440 pass locally; inherited checks and bounded independent technical review pass after resolving stale recovery guidance. Nine additional focused390px notice/security groups ship as portable regressions. Final source delivery, teaching and media remain separate. Source delivery/teaching/media/hosting/other editions remain incomplete.
-
-If short access expires while the longer30day server session still exists, the client requests one shared renewal and replays a protected request at most once. The server independently checks its stored session and the existing CSRF/origin protections. A missing, revoked or expired server session requires login. This is cookie-session access renewal, not an OAuth refresh-token tutorial. Device times/local account labels never authorize uploads.
-
-Original-owner login or verified renewed-session entry moves only that owner's auth snapshots back to eligible queued state without changing operation ID/form/photo bytes. Automatic delivery resumes when enabled; a persisted Pause remains paused until explicit Resume/Send/Sync all. Another cookie identity cannot adopt the local workspace. Failed login and failed dirty saves retain the queue and editor text. A transient renewal503 retains its server minimum and unconfirmed original operation.
+Read [DEPLOYMENT.md](DEPLOYMENT.md) for executable local and actual temporary HTTPS setup, private account provisioning, runtime boundaries and non-overwriting online SQLite/session-secret recovery. `npm run demo:https` starts only its owned temporary synthetic service; `npm run test:deployment:https` verifies actual trusted TLS, offline photo data, process restart and fresh-directory recovery. Default new-tunnel mode needs the official cloudflared CLI and Internet access. An existing configured HTTPS proxy can be reused without that CLI. A temporary hostname is not production hosting; local browser data does not transfer automatically to a new origin.
 
 ```sh
 nvm use
 npm ci
 npm test
 npm run test:scheduler
-npm run test:browser:sync
-npm run test:browser:session
 npm run build
 SEED_DEMO=1 SERVE_WEB=1 npm run start:api
 ```
 
-Open http://127.0.0.1:54260 or set a separate available PORT. Synthetic localhost Holmes / community-demo-2026 is a disposable fixture; never seed these credentials publicly. Full workspace npm ci is required. Normal server passes no transport-failure hook. Earlier auth, public offline shell, text/photo drafts and protected dependent references are included; no previous videos or purchase required.
+Ordinary localhost is http://127.0.0.1:54260; fictional Holmes / community-demo-2026 is disposable localhost-only data. Never seed that password publicly. Production mode refuses it. The complete Node/React implementation is included here; alternative backend/frontend editions and multiple-account collection work remain unfinished.
 
 Download lists while connected, wait for public offline readiness, fill a valid title/location/room/category and optionally attach original test image bytes. Queue explicitly freezes that accepted draft revision/operation ID and opens a separate editor. Saving a draft alone does not queue or send it.
 
