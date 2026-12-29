@@ -664,7 +664,7 @@ export class Fieldnotes {
     });
   }
   async sendOne(id, { automatic = false } = {}) {
-    return this.exclusive(async () => { // Exercise: background HTTP blocks the whole editor.
+    return this.deliver(async () => {
       const ownerId = this.snapshot.user?.id;
       if (!ownerId) throw Error('Sign in as this queued form’s original owner.');
       if (!navigator.onLine)
