@@ -1,0 +1,46 @@
+diff --git a/README.md b/README.md
+index 797b392..b37d418 100644
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,8 @@
++> Corrected checkpoint: `node-react/03-drafts-end-v0.1.3`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
++
+ # Part03 — Save and reopen drafts offline
+ 
+-This standalone Node/Express + React/Vite checkpoint includes completed login and offline-shell code. Start: node-react/03-drafts-start-v0.1.0 at95607433248c46bfdf3bb4816663ebe745790775. Finished feature tag: node-react/03-drafts-end-v0.1.1. The supplied checkpoint manifest records its exact commit.
++This standalone Node/Express + React/Vite checkpoint includes completed login and offline-shell code. Start: node-react/03-drafts-start-v0.1.0 at95607433248c46bfdf3bb4816663ebe745790775. Finished feature tag: node-react/03-drafts-end-v0.1.3. The supplied checkpoint manifest records its exact commit.
+ 
+ ## Run it
+ 
+diff --git a/packages/offline-core/engine.js b/packages/offline-core/engine.js
+index ca5d03a..6fb1677 100644
+--- a/packages/offline-core/engine.js
++++ b/packages/offline-core/engine.js
+@@ -208,7 +208,16 @@ export class Fieldnotes {
+     });
+   }
+   clearSessionFailure(authenticated) {
+-    // Exercise: resolve only the recovered session's notice.
++    if (
++      ['session', 'connection'].includes(this.snapshot.noticeFor) ||
++      (authenticated && this.snapshot.noticeFor === 'login')
++    )
++      this.notify(
++        authenticated
++          ? 'Server session checked again. Local save status is unchanged.'
++          : 'Server is reachable. Sign in again to verify this workspace.',
++        'session'
++      );
+   }
+   clearEditorNotice() {
+     if (['save', 'general'].includes(this.snapshot.noticeFor)) this.notify('', null);
+@@ -348,7 +357,8 @@ export class Fieldnotes {
+       throw forNotice(failure, 'save');
+     }
+     this.set({ draft: next, dirty: false, saveStatus: 'Saved on this device' });
+-    // Exercise: resolve an earlier failed-save notice after commit.
++    if (this.snapshot.noticeFor === 'save')
++      this.notify('Draft saved on this device.', 'save');
+     await this.refresh();
+     this.broadcast();
+     return next;

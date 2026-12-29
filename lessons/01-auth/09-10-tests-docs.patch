@@ -1,0 +1,255 @@
+diff --git a/README.md b/README.md
+index 3d9b0a0..94ed9ec 100644
+--- a/README.md
++++ b/README.md
+@@ -1,28 +1,31 @@
+-# Fieldnotes — offline forms collection source
++# Part01 end — persistent Node/React login
+ 
+-Approved reference: Node.js/Express backend + React/Vite frontend. The complete collection will also include Python/Django and C#/ASP.NET Core APIs; Vue and external-API Next.js frontends; integrated Next.js and C# Razor Pages applications. All belong to **one Gumroad product**, not separately priced starters or stacks.
++This is the complete **auth-end** feature checkpoint. It builds on the real `node-react/01-auth-start` foundation. Later offline/photo/queue features are not included or required.
+ 
+-## Current status
+-
+-Working Node/React foundation only: React calls a real Express health endpoint through the development proxy. Authentication, forms, photos, offline storage/sync and additional editions are **not implemented here yet**. Existing Django code and silent cuts are historical reference, not completion of this plan.
+-
+-## Run this exact checkpoint
+-
+-Requires Node22.19.x and npm. From this repository root:
++From this repository root, using Node22.19.x:
+ 
+ ```sh
+ nvm use
+ npm ci
+ npm test
+ npm run build
++SEED_DEMO=1 SERVE_WEB=1 npm run start:api
+ ```
+ 
+-In terminal1, run `npm run dev:api` (http://127.0.0.1:54260). In terminal2, run `npm run dev:web`. Open http://127.0.0.1:54261 and confirm “Connected to the Node.js API.” Closing the API and reloading displays an error instead of a false success.
++Open http://127.0.0.1:54260. Sign in with the published synthetic localhost fixture Holmes / community-demo-2026. Do not reuse it for real accounts or expose the seeded development app publicly.
++
++1. Before login, Check protected endpoint displays401.
++2. Sign in. Check session shows the server's authenticated user; Check protected endpoint returns200.
++3. Reload the page and verify the same server session restores the UI.
++4. Sign out; Check session shows user:null and protected data returns401 again.
++5. Stop/restart the Node process using the same .local folder/secret; an unexpired existing session remains valid. Use a separate browser profile when comparing start/end editions.
++
++The displayed response is actual API output; cookie/CSRF values are deliberately omitted. Auth uses established express-session and csrf-sync, persistent SQLite sessions, session-ID regeneration after login, HttpOnly/SameSite cookies and a sign-in limiter. Password verification uses Node scrypt. The cookie is an opaque signed session identifier, not browser-stored authorization or the password.
+ 
+-Local preview servers bind only to loopback. This is not a production deployment. No credentials or cloud services are needed for the foundation. `.local/`, node_modules and build output are excluded from Git.
++Relevant files: apps/node-api/src/app.mjs (middleware/routes), database.mjs (users/session store), server.mjs (private local secret and server); apps/react-web/src/main.jsx (actual form and response checks). npm test covers API/CSRF/owner-independent persistence boundaries. Client and server are separate real applications; Vite dev mode can run in a second terminal for code edits, or the built app can be served by Node for the single-origin demonstration.
+ 
+-## Source checkpoints
++.local contains private generated secret, database and sessions; excluded from Git. Do not delete it to debug useful data. This is an online auth lesson, not offline authorization, a production deployment/security certification or a finished collection. Follow the later project guides before production.
+ 
+-Each real implemented feature will have tested start/end branches and immutable tags, pinned by commit in the lesson. The first foundation checkpoint is the start of the auth feature; an auth-end checkpoint must not exist until authentication has actually been implemented and verified. Each later start supplies completed prerequisites. `git diff <start>..<end>` must show the meaningful code taught on screen.
++## Develop through Vite
+ 
+-See docs/IMPLEMENTATION.md and the parent Studio plan at research/editorial/2026-12-25/offline-forms-pwa/SERIES.md.
++Terminal1: `SEED_DEMO=1 npm run dev:api`. Terminal2: `npm run dev:web`. Open http://127.0.0.1:54261. Use Node22.19 in each terminal. The explicit proxy keeps `changeOrigin:false` so the forwarded Host agrees with the browser Origin. Vite string shorthand rewrites Host, which causes the server origin check to reject sign-in. Keep origin/CSRF validation enabled. The built Node-served app uses54260 without this development proxy.
+diff --git a/apps/node-api/test/auth.test.mjs b/apps/node-api/test/auth.test.mjs
+new file mode 100644
+index 0000000..90d33c3
+--- /dev/null
++++ b/apps/node-api/test/auth.test.mjs
+@@ -0,0 +1,140 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { createApp } from '../src/app.mjs';
++const secret = 'isolated-auth-test-secret-do-not-use-for-deployment';
++async function fixture(fn, options = {}) {
++  const app = createApp({ secret, demo: true, ...options }),
++    server = app.listen(0, '127.0.0.1');
++  await new Promise((resolve) => server.once('listening', resolve));
++  let cookie = '',
++    token = '';
++  const client = {
++    get cookie() {
++      return cookie;
++    },
++    set cookie(value) {
++      cookie = value;
++    },
++    async call(route, body, extra = {}) {
++      const response = await fetch(
++        `http://127.0.0.1:${server.address().port}/api/` + route,
++        {
++          method: body === undefined ? 'GET' : 'POST',
++          headers: {
++            ...(cookie ? { Cookie: cookie } : {}),
++            ...(body === undefined
++              ? {}
++              : { 'Content-Type': 'application/json', 'X-CSRF-Token': token }),
++            ...extra
++          },
++          body: body === undefined ? undefined : JSON.stringify(body)
++        }
++      );
++      for (const value of response.headers.getSetCookie())
++        if (value.startsWith('fieldnotes.sid=')) cookie = value.split(';')[0];
++      const data = await response.json();
++      if (data.csrfToken) token = data.csrfToken;
++      return { status: response.status, data, headers: response.headers };
++    },
++    async login() {
++      await this.call('session');
++      return this.call('login', {
++        username: 'Holmes',
++        password: 'community-demo-2026'
++      });
++    }
++  };
++  try {
++    await fn(client);
++  } finally {
++    await new Promise((resolve) => server.close(resolve));
++    app.locals.close();
++  }
++}
++test('login authenticates, regenerates session and sets browser cookie attributes', () =>
++  fixture(async (client) => {
++    assert.equal((await client.call('session')).data.user, null);
++    const anonymous = client.cookie;
++    assert.equal((await client.call('lookups')).status, 401);
++    const signed = await client.login();
++    assert.equal(signed.status, 200);
++    assert.equal(signed.data.user.name, 'Holmes');
++    assert.notEqual(client.cookie, anonymous);
++    assert.match(signed.headers.get('set-cookie'), /HttpOnly/);
++    assert.match(signed.headers.get('set-cookie'), /SameSite=Lax/);
++    assert.equal((await client.call('lookups')).status, 200);
++    assert.equal((await client.call('session')).data.user.name, 'Holmes');
++  }));
++test('bad password, invalid CSRF and different-site POST cannot establish identity', () =>
++  fixture(async (client) => {
++    await client.call('session');
++    assert.equal(
++      (await client.call('login', { username: 'Holmes', password: 'incorrect' }))
++        .status,
++      401
++    );
++    assert.equal(
++      (
++        await client.call(
++          'login',
++          { username: 'Holmes', password: 'community-demo-2026' },
++          { 'X-CSRF-Token': 'invalid' }
++        )
++      ).status,
++      403
++    );
++    assert.equal(
++      (
++        await client.call(
++          'login',
++          { username: 'Holmes', password: 'community-demo-2026' },
++          { Origin: 'https://different.example' }
++        )
++      ).status,
++      403
++    );
++    assert.equal((await client.call('session')).data.user, null);
++  }));
++test('logout removes server authority independently of a browser display name', () =>
++  fixture(async (client) => {
++    await client.login();
++    assert.equal((await client.call('logout', {})).status, 200);
++    assert.equal((await client.call('session')).data.user, null);
++    assert.equal((await client.call('lookups')).status, 401);
++  }));
++test('session persists across application restart with the same SQLite file and secret', async () => {
++  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'fieldnotes-auth-end-')),
++    database = path.join(folder, 'test.sqlite3');
++  let cookie;
++  try {
++    await fixture(
++      async (client) => {
++        await client.login();
++        cookie = client.cookie;
++      },
++      { database }
++    );
++    await fixture(
++      async (client) => {
++        client.cookie = cookie;
++        assert.equal((await client.call('session')).data.user.name, 'Holmes');
++        assert.equal((await client.call('lookups')).status, 200);
++      },
++      { database }
++    );
++  } finally {
++    fs.rmSync(folder, { recursive: true, force: true });
++  }
++});
++test('private responses are uncached and unsupported methods fail', () =>
++  fixture(async (client) => {
++    assert.equal(
++      (await client.call('session')).headers.get('cache-control'),
++      'no-store'
++    );
++    assert.equal((await client.call('lookups', {})).status, 405);
++    assert.equal((await client.call('not-present')).status, 404);
++  }));
+diff --git a/apps/node-api/test/health.test.mjs b/apps/node-api/test/health.test.mjs
+index 2ab383c..ebb31a5 100644
+--- a/apps/node-api/test/health.test.mjs
++++ b/apps/node-api/test/health.test.mjs
+@@ -1,19 +1,27 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import {createApp} from '../src/app.mjs';
++import { createApp } from '../src/app.mjs';
+ 
+ test('reference API exposes an identifiable noncached health response and structured404', async () => {
+-  const server = createApp().listen(0, '127.0.0.1');
+-  await new Promise(resolve => server.once('listening', resolve));
++  const app = createApp();
++  const server = app.listen(0, '127.0.0.1');
++  await new Promise((resolve) => server.once('listening', resolve));
+   try {
+     const base = `http://127.0.0.1:${server.address().port}`;
+     const response = await fetch(base + '/api/health');
+     assert.equal(response.status, 200);
+     assert.equal(response.headers.get('cache-control'), 'no-store');
+     assert.equal(response.headers.get('x-powered-by'), null);
+-    assert.deepEqual(await response.json(), {status:'ok', backend:'node-express', contractVersion:'1'});
++    assert.deepEqual(await response.json(), {
++      status: 'ok',
++      backend: 'node-express',
++      contractVersion: '1'
++    });
+     const missing = await fetch(base + '/api/missing');
+-    assert.equal(missing.status,404);
+-    assert.equal((await missing.json()).error.code,'not_found');
+-  } finally { await new Promise(resolve => server.close(resolve)); }
++    assert.equal(missing.status, 404);
++    assert.equal((await missing.json()).error.code, 'not_found');
++  } finally {
++    await new Promise((resolve) => server.close(resolve));
++    app.locals.close();
++  }
+ });
+diff --git a/docs/IMPLEMENTATION.md b/docs/IMPLEMENTATION.md
+index 9be3128..bf1ce94 100644
+--- a/docs/IMPLEMENTATION.md
++++ b/docs/IMPLEMENTATION.md
+@@ -1,12 +1,5 @@
+-# Approved implementation order
++# Part01 checkpoint boundary
+ 
+-Build the complete Node/React reference first. This repository is isolated from the creator Studio so real feature branches can be reviewed and recorded independently. Preserve the old Django prototype as reference.
++This end checkpoint adds only online Node/React session login, reload restoration, protected reference access and logout to the working foundation. It deliberately does not include offline forms/photos/outbox/renewal. Run the README commands independently; six API tests and the built app verify this feature. Creator browser checks at390/1440 include a real server-process restart with stable SQLite and session secret.
+ 
+-1. Reference foundation (implemented): real React app reaches real Express API through same-origin development proxy; structured health/error responses; API test; production frontend build; actual desktop/phone render check.
+-2. Shared contract and Node session/login/logout/reference data. Choose durable local/deployment storage and established authentication/session libraries before implementing auth; no browser-stored authorization claims.
+-3. Durable drafts/photos, service worker, lookup preparation and outbox state machine; ownership/concurrency/retry/recovery tests.
+-4. Explicit isolated fault fixtures, fresh setup and browser verification.
+-5. Actual tested start/end branches+immutable tags per feature; one IDE/terminal/browser teaching episode, fresh cold review before expanding recordings.
+-6. Other required editions and compatibility/account-switching collection tests.
+-
+-One Gumroad product contains all editions. Source/edition implementation is incomplete. Price/license/publication remain unselected. No account/secrets/live customer data in example captures.
++A session is server authorization, not a saved browser display name. SQLite, established express-session/CSRF middleware and the supplied adapter are shown explicitly in the lesson. Public production hosting and later features are separate work. One eventual collection contains every approved edition; pricing/publication remain unselected.

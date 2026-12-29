@@ -1,0 +1,909 @@
+diff --git a/README.md b/README.md
+index 962191b..7d512b4 100644
+--- a/README.md
++++ b/README.md
+@@ -1,8 +1,8 @@
+-> Corrected checkpoint: `node-react/04-photos-start-v0.1.3`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
++> Corrected checkpoint: `node-react/04-photos-end-v0.1.2`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
+ 
+-# Part03 — Save and reopen drafts offline
++# Part04 — Keep real photo bytes with offline drafts
+ 
+-This standalone Node/Express + React/Vite checkpoint includes completed login and offline-shell code. Start: node-react/03-drafts-start-v0.1.0 at95607433248c46bfdf3bb4816663ebe745790775. Finished feature tag: node-react/03-drafts-end-v0.1.3. The supplied checkpoint manifest records its exact commit.
++This standalone Node/Express + React/Vite checkpoint includes completed login and offline-shell code. Start: node-react/04-photos-start-v0.1.3 at94a6a191b3c4c8e84248b34596cd7d69e025d283. Finished local source tag: node-react/04-photos-end-v0.1.2. Independent bounded technical review passes; source delivery, article and recorded episode remain separate work. No finished video or public deployment is claimed.
+ 
+ ## Run it
+ 
+@@ -43,7 +43,7 @@ engine.js separates local save status from server-session status. The stored ori
+ 
+ The public-only generated worker excludes /api, /api/*, other origins and non-GET requests. Updates wait for existing clients, then remove only older shell caches; this does not delete IndexedDB drafts. The manifest and192/512 icons support installation on HTTPS or localhost where available. Browser installation menus and storage lifetimes vary.
+ 
+-This feature stores text drafts only: no uploads, photos, dependent dropdown caching, submission queue or background retries yet. Clearing browser data, eviction or losing the device can remove local-only drafts. This is not public hosting or physical-phone/Safari certification.
++This feature stores text and photo bytes locally: no uploads, dependent dropdown caching, submission queue or background retries yet. Clearing browser data, eviction or losing the device can remove local-only drafts. This is not public hosting or physical-phone/Safari certification.
+ 
+ ## Verify it
+ 
+@@ -52,14 +52,21 @@ npm test
+ npm run test:browser
+ npm run test:browser:shell
+ npm run test:browser:storage
++npm run test:browser:photos
+ ```
+ 
+ Install Chrome first, or use PWA_BROWSER=chromium with Playwright Chromium installed. Tests use temporary origins/databases; they do not clear ordinary app data. They build the real app, run Chrome390/1440 and write ignored .local/draft-proof and .local/shell-proof evidence. The shell suite rebuilds a version to check waiting updates and missing-asset recovery.
+ 
+-Draft checks cover committed reload, offline saves, dirty text during session checks, quota rejection, request success followed by abort, stale-tab conflict/copy, logout preservation/locking and wrong-account rejection. The storage suite also checks a transient database-opening denial with retry and existing notes preserved, a blocked version1 upgrade followed by close/retry, and a continuing denial without a false Saved status. Independent technical revision5 passes the bounded source behavior; video, public deployment and owner review are separate.
++Draft checks cover committed reload, offline saves, dirty text during session checks, quota rejection, request success followed by abort, stale-tab conflict/copy, logout preservation/locking and wrong-account rejection. The storage suite also checks a transient database-opening denial with retry and existing notes preserved, a blocked version1 upgrade followed by close/retry, and a continuing denial without a false Saved status. The earlier Part03 technical review covers the text-only base. This photo revision needs its own independent review; video, deployment and owner review are separate.
+ 
+ One planned product contains every approved edition, including separate full-stack Next.js and C# Razor Pages. Public code does not require a separate starter purchase. Pricing, licensing, publication and deployment remain separate decisions.
+ 
+-## Clear recovered session errors without hiding save errors
++## Add, save and reopen photos
+ 
+-A failed session check marks server identity unverified and remembers the notice from that check. A later successful check replaces that notice only if it is still the current message. An intervening quota/conflict warning must remain visible; a recovered network does not mean a failed local save was accepted. Tests cover offline and HTTP503 recovery plus retained quota/save-failed warnings. The earlier v0.1.0 tag remains immutable historical source with the stale-notice flaw.
++Choose Add photos in the inspection form. JPEG, PNG and WebP are supported, at most four images, 2 MiB each, 6 MiB total and12 megapixels each. File bytes are checked against their declared type, then decoded; a filename or accept attribute alone is not validation. HEIC/SVG and unsupported or corrupt files show an error. A mixed valid/invalid selection is rejected together. This client-side check does not replace server-side image validation when uploads are added.
++
++A preview is unsaved until Save draft completes. The same transaction commits the fields and actual image ArrayBuffers. Reload offline after saving: a new temporary Blob URL is created from those saved bytes. A Blob URL is only a preview address; it is not the persisted image. Removing a photo is also an unsaved edit until Save draft; reload before saving restores the last committed attachment set. URLs are revoked when previews are removed/replaced/unmounted.
++
++Quota/abort/conflict errors retain the editor's text and photo bytes. An older tab cannot overwrite a newer photo set; Save separate copy preserves both. Summary metadata lists photo sizes without loading their bytes. Original bytes and metadata are preserved; there is no automatic resize, EXIF stripping, cloud backup or upload in this feature.
++
++The photo browser suite checks real image decoding, SHA256 of committed ArrayBuffers through offline reload, quota failure/retry, explicit removal commit, Blob URL cleanup, count/file/total/pixel limits, corrupt/unsupported/mismatched images, atomic selection rejection and stale-tab separate-copy. It uses committed synthetic PNG fixtures, temporary API databases and isolated Chrome390/1440 contexts. Device camera behavior and other browsers still need separate verification.
+diff --git a/apps/node-api/src/app.mjs b/apps/node-api/src/app.mjs
+index b2945a5..694dc1c 100644
+--- a/apps/node-api/src/app.mjs
++++ b/apps/node-api/src/app.mjs
+@@ -148,7 +148,7 @@ export function createApp(options = {}) {
+     app.use((_req, res, next) => {
+       res.set(
+         'Content-Security-Policy',
+-        "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
++        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+       );
+       next();
+     });
+diff --git a/apps/react-web/src/main.jsx b/apps/react-web/src/main.jsx
+index ed90c35..c7e8595 100644
+--- a/apps/react-web/src/main.jsx
++++ b/apps/react-web/src/main.jsx
+@@ -6,6 +6,31 @@ import './style.css';
+ 
+ const engine = new Fieldnotes();
+ const run = (task) => engine.safe(task);
++function Photo({ photo, busy }) {
++  const [url, setURL] = useState('');
++  useEffect(() => {
++    const next = URL.createObjectURL(new Blob([photo.bytes], { type: photo.type }));
++    setURL(next);
++    return () => URL.revokeObjectURL(next);
++  }, [photo]);
++  return (
++    <li className="photo">
++      <img src={url} alt={photo.name} />
++      <span>{photo.name}</span>
++      <span>
++        {Math.ceil(photo.bytes.byteLength / 1024)} KiB · {photo.width} × {photo.height}
++      </span>
++      <button
++        type="button"
++        className="secondary"
++        disabled={busy}
++        onClick={() => run(() => engine.removePhoto(photo.id))}
++      >
++        Remove {photo.name}
++      </button>
++    </li>
++  );
++}
+ function App() {
+   const state = useSyncExternalStore(engine.subscribe, engine.getSnapshot);
+   const [search, setSearch] = useState(''),
+@@ -29,11 +54,11 @@ function App() {
+   );
+   return (
+     <main>
+-      <p className="eyebrow">FIELDNOTES / PART03 / NODE + REACT</p>
+-      <h1>Save a draft on this device.</h1>
++      <p className="eyebrow">FIELDNOTES / PART04 / NODE + REACT</p>
++      <h1>Keep photos with an offline draft.</h1>
+       <p className="intro">
+-        A local save is complete only after the browser commits it. This checkpoint does
+-        not upload forms to a server.
++        Save the text and photo bytes together on this device. A preview is unsaved
++        until Save draft commits it. This checkpoint does not upload forms.
+       </p>
+       <OfflineShell />
+       {!state.draft && <div role="status">{state.notice}</div>}
+@@ -155,6 +180,33 @@ function App() {
+                       maxLength={6000}
+                       onChange={(event) => engine.edit('notes', event.target.value)}
+                     />
++                    <section className="photos" aria-labelledby="photo-title">
++                      <h2 id="photo-title">Photos</h2>
++                      <p className="hint">
++                        Up to four JPEG, PNG or WebP images; 2 MiB each, 6 MiB total, up
++                        to 12 megapixels each. Photos remain unsaved until Save draft
++                        completes.
++                      </p>
++                      <label>
++                        Add photos
++                        <input
++                          type="file"
++                          name="photos"
++                          accept="image/jpeg,image/png,image/webp"
++                          multiple
++                          onChange={(event) => {
++                            const files = [...event.target.files];
++                            event.target.value = '';
++                            run(() => engine.addPhotos(files));
++                          }}
++                        />
++                      </label>
++                      <ul className="photo-list">
++                        {state.draft.photos.map((photo) => (
++                          <Photo key={photo.id} photo={photo} busy={state.busy} />
++                        ))}
++                      </ul>
++                    </section>
+                     <div className="actions">
+                       <button type="submit">Save draft</button>
+                       <button
+@@ -228,8 +280,8 @@ function App() {
+         </>
+       )}
+       <aside>
+-        Clearing browser data can remove local-only drafts. Photo attachments and server
+-        delivery are later features.
++        Clearing browser data can remove local-only drafts and photos. Saved images
++        retain their original bytes. Server delivery is a later feature.
+       </aside>
+     </main>
+   );
+diff --git a/apps/react-web/src/style.css b/apps/react-web/src/style.css
+index 1ad22ff..4281466 100644
+--- a/apps/react-web/src/style.css
++++ b/apps/react-web/src/style.css
+@@ -165,3 +165,39 @@ textarea:focus-visible {
+ .save-state {
+   font-weight: 700;
+ }
++
++.photo-list {
++  list-style: none;
++  padding: 0;
++  display: grid;
++  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
++  gap: 16px;
++}
++.photo {
++  min-width: 0;
++  display: grid;
++  gap: 8px;
++  overflow-wrap: anywhere;
++}
++.photo img {
++  width: 100%;
++  height: 180px;
++  object-fit: contain;
++  background: #edf2f9;
++  border: 1px solid #cbd7e7;
++  border-radius: 8px;
++}
++.photo span {
++  font-size: 14px;
++}
++.photo button {
++  max-width: 100%;
++  text-align: left;
++}
++input[type='file'] {
++  white-space: normal;
++  min-width: 0;
++}
++.photos {
++  margin: 24px 0;
++}
+diff --git a/docs/IMPLEMENTATION.md b/docs/IMPLEMENTATION.md
+index 7b6d624..18c3cf9 100644
+--- a/docs/IMPLEMENTATION.md
++++ b/docs/IMPLEMENTATION.md
+@@ -1,6 +1,6 @@
+-# Part03 implementation boundary
++# Part04 implementation boundary
+ 
+-Start95607433248c46bfdf3bb4816663ebe745790775: complete offline shell. This local checkpoint adds text drafts and a single original-owner local workspace. No form delivery/photos yet.
++Start94a6a191b3c4c8e84248b34596cd7d69e025d283: complete text drafts. This local source checkpoint adds local photo selection, validation, actual byte persistence and temporary previews. No form delivery is implemented.
+ 
+ The Node API retains Express sessions/CSRF, persistent SQLite and network-only private routes. React renders the framework-independent engine; component state is not the persistence authority. Local save and server verification have separate statuses.
+ 
+@@ -20,10 +20,16 @@ Local unlocked identity grants no server authority. Logout saves dirty text, loc
+ 
+ Build-fingerprinted public worker, waiting updates, missing-asset404, origin/CSRF and API cache exclusions remain. The shell test uses current draft UI headings/controls. Its cleanup touches shell caches, not draft storage.
+ 
+-Independent technical revision5 passes the bounded local implementation. Fresh source delivery, companion deployment, coding-video review and owner approval remain separate gates; a source pass alone does not complete the tutorial.
++Current Part04 code, regression tests and image-boundary cases require independent review before an end commit/tag. Prior Part03 review does not cover these changes.
+ 
+-## Session-recovery notice ownership
++## Photo boundary
+ 
+-The initial v0.1.0 source could retain a connection-failure notice after a valid session recovered. checkSession now records its own API failure, marks that check unverified, and clears/replaces only its own still-current notice after success. Storage and conflict notices are not erased. Draft browser tests include actual offline recovery, temporary503 recovery and quota-warning preservation across a successful session check. This source correction requires a new immutable end tag and renewed tutorial artifacts; old passes do not certify the revision.
++photos.js checks count and compressed byte-size bounds before reading files, recognizes JPEG/PNG/WebP signatures, checks a supplied MIME type for agreement, and requires a real image decode. Pixel count is checked after decoding; these checks do not certify arbitrary malicious-input memory safety. The browser image bitmap is closed after dimension inspection. No complete UI selection is accepted until every file succeeds.
++
++The engine keeps selected image ArrayBuffers in the dirty draft. Explicit Save uses the existing atomic record/summary transaction; a temporary preview URL is never stored as the image. A React effect creates a Blob URL and revokes it on photo changes/unmount. Metadata summaries omit binary bytes. Existing original-owner/revision, dirty-copy and logout guards apply to photo changes as well as text.
++
++The actual built browser check caught the inherited CSP blocking Blob image previews even though image decoding succeeded. The server now adds only img-src self/blob; script/style/object and other boundaries stay restricted. The image test requires a real nonzero decoded preview, not merely an img element or filename.
++
++The inherited stale session-warning bug was caught in the actual photo render and is corrected in the original Part03 engine as well as this worktree. Session checks own their failure notice; recovery cannot erase an intervening quota/conflict warning. Part04 start now uses corrected Part03 end94a6a19/tag04-photos-start-v0.1.1. The earlier04 startv0.1.0 remains historical.
+ 
+ Status messages now carry a transient noticeFor origin. Session recovery resolves session/connection hints (and a login warning only after actual authentication); save success resolves save errors; confirmed deferred logout resolves logout retry guidance. Unrelated quota/conflict/credential warnings retain priority. Tests cover recovery to anonymous and authenticated states, save retry, deferred logout and credential-warning preservation. Notice routing is client UI state, not persisted data or server authorization.
+diff --git a/package.json b/package.json
+index 40f5beb..bd1d4f1 100644
+--- a/package.json
++++ b/package.json
+@@ -19,6 +19,7 @@
+     "test:browser": "npm run build && node tests/drafts-browser.cjs",
+     "test:browser:shell": "npm run build && node tests/shell-browser.cjs",
+     "test:browser:storage": "npm run build && node tests/storage-browser.cjs",
++    "test:browser:photos": "npm run build && node tests/photos-browser.cjs",
+     "test:browser:navigation": "npm run build && node tests/navigation-browser.cjs"
+   },
+   "devDependencies": {
+diff --git a/packages/offline-core/engine.js b/packages/offline-core/engine.js
+index 6fb1677..1dcfbeb 100644
+--- a/packages/offline-core/engine.js
++++ b/packages/offline-core/engine.js
+@@ -1,5 +1,6 @@
+ import { all, read, put, change } from './storage.js';
+ import { withIdentityLock } from './identity.js';
++import { preparePhotos } from './photos.js';
+ 
+ const empty = () => ({ title: '', notes: '' });
+ const forNotice = (error, noticeFor) => Object.assign(error, { noticeFor });
+@@ -323,6 +324,35 @@ export class Fieldnotes {
+       saveStatus: 'Unsaved changes'
+     });
+   }
++  async addPhotos(files) {
++    return this.exclusive(async () => {
++      const draft = this.snapshot.draft;
++      if (!draft) throw Error('Open a draft before attaching photos.');
++      const entries = await preparePhotos(files, draft.photos);
++      if (!entries.length) return;
++      this.set({
++        draft: { ...draft, photos: [...draft.photos, ...entries] },
++        dirty: true,
++        saveStatus: 'Unsaved changes',
++        noticeFor: 'save',
++        notice:
++          'Photos added to this draft. Save draft to keep their bytes on this device.'
++      });
++    });
++  }
++  async removePhoto(id) {
++    return this.exclusive(async () => {
++      const draft = this.snapshot.draft;
++      if (!draft) return;
++      this.set({
++        draft: { ...draft, photos: draft.photos.filter((photo) => photo.id !== id) },
++        dirty: true,
++        saveStatus: 'Unsaved changes',
++        noticeFor: 'save',
++        notice: 'Photo removed from the editor. Save draft to commit the removal.'
++      });
++    });
++  }
+   async save() {
+     const draft = this.snapshot.draft;
+     if (!draft || !this.snapshot.user)
+diff --git a/packages/offline-core/photos.js b/packages/offline-core/photos.js
+new file mode 100644
+index 0000000..6583b81
+--- /dev/null
++++ b/packages/offline-core/photos.js
+@@ -0,0 +1,82 @@
++const MIB = 1024 * 1024;
++export const photoLimits = {
++  count: 4,
++  each: 2 * MIB,
++  total: 6 * MIB,
++  pixels: 12000000
++};
++
++function mediaType(bytes) {
++  const b = new Uint8Array(bytes);
++  if (b.length >= 8 && [137, 80, 78, 71, 13, 10, 26, 10].every((v, i) => b[i] === v))
++    return 'image/png';
++  if (b.length >= 3 && b[0] === 255 && b[1] === 216 && b[2] === 255)
++    return 'image/jpeg';
++  if (
++    b.length >= 12 &&
++    String.fromCharCode(...b.slice(0, 4)) === 'RIFF' &&
++    String.fromCharCode(...b.slice(8, 12)) === 'WEBP'
++  )
++    return 'image/webp';
++  throw Error(
++    'Choose a valid JPEG, PNG or WebP image; renamed or unsupported files are not accepted.'
++  );
++}
++
++async function dimensions(blob) {
++  if (typeof createImageBitmap === 'function') {
++    const bitmap = await createImageBitmap(blob);
++    try {
++      return { width: bitmap.width, height: bitmap.height };
++    } finally {
++      bitmap.close();
++    }
++  }
++  const url = URL.createObjectURL(blob);
++  try {
++    const image = new Image();
++    image.src = url;
++    await image.decode();
++    return { width: image.naturalWidth, height: image.naturalHeight };
++  } finally {
++    URL.revokeObjectURL(url);
++  }
++}
++
++export async function preparePhotos(files, existing) {
++  const chosen = [...files];
++  if (!chosen.length) return [];
++  if (chosen.length + existing.length > photoLimits.count)
++    throw Error('Attach at most four photos. Remove one before choosing more.');
++  if (chosen.some((file) => !file.size || file.size > photoLimits.each))
++    throw Error('Each photo must be nonempty and at most 2 MiB.');
++  if (
++    existing.reduce((sum, p) => sum + p.bytes.byteLength, 0) +
++      chosen.reduce((sum, p) => sum + p.size, 0) >
++    photoLimits.total
++  )
++    throw Error('Keep all attached photos within 6 MiB total.');
++  // Stage the complete selection before changing the draft. One bad file must not
++  // leave a partly accepted selection with a misleading successful-save state.
++  return Promise.all(
++    chosen.map(async (file) => {
++      const bytes = await file.arrayBuffer(),
++        type = mediaType(bytes);
++      if (file.type && file.type !== type)
++        throw Error('The selected image type does not match its file bytes.');
++      let size;
++      try {
++        size = await dimensions(new Blob([bytes], { type }));
++      } catch {
++        throw Error(
++          'The selected image cannot be decoded. Choose a valid JPEG, PNG or WebP.'
++        );
++      }
++      if (!size.width || !size.height || size.width * size.height > photoLimits.pixels)
++        throw Error(
++          'Choose images up to 12 megapixels. Resize larger images before attaching.'
++        );
++      return { id: crypto.randomUUID(), name: file.name, type, bytes, ...size };
++    })
++  );
++}
+diff --git a/tests/fixtures/entrance-light.png b/tests/fixtures/entrance-light.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..8447211a1934924444588e2b0a3fb8d67cb79fe5
+GIT binary patch
+literal 2272
+zcmcImX*3&%7LKKrp`=D@i=}1gRH|r+CbhH%DOzP(RcoSJTD30?LV`iZ5=N_nm}V61
+zqxM}QC?nbisj4N2EhR5Qijbg1p3aYV=EwW@PXF9<&$;(I_uli}d%m0I<cN@!R+R<-
+z0J3(MtbYao#4hanjX?2z8<2X-761Ugu(Q5+J-Ud;iVy8ai}$UCKtW01bPc^i+E0bH
+zDc0X1xL(Qvr&xQF!bYVb;(WJD#tofd$t!~E4$7vf(l(drKk{I)<s569lhtGJXQjO?
+zm<=lz3JM?I`_z1%`H=Z>na^xT;)1Z)&X5l9m%&X6v4Hi*qXxnuz?EjAxfq}c(Uo8*
+zelS_y@K|Pon2+Qkpf>7)vY13SQ2DU!w+$Wd0K+4urDtU2?iQHGG#aGdIq-KM{SQ6v
+zQrg=Tc2~U;Je(%hWfml81Min!ISVIKCi&ahK(oN&Z`Uaae`HoO?K<xm>9->&;JGeJ
+z6k1M4>Y#WvgiCHu&K!{sMU8soM)hu^7;gBYnlhhzl4?!@^7805Qr+RX&%JhO^<x6X
+zJ6>y^H6;Nj#%@Vvc}R*$U7|KAC#FgO#O{xIl%$Lmuoo(O(t$U#SL{oCV3MAk2ZMv-
+z4og}n7t;!FWah!n<0zdy=6rpQqE*+UxH?ol5Tf;!7Wyh@Fwd(|T6~mEp`NDPh5b*y
+zYBe}$TAKiontizT5UwNUXh?2Z(pPd%y-~t=2^sr^({K-(mq{syYb(GMRQ*o67Ro4#
+z&c;^^hN<Nt^(8C&(0Jz>HSxUL234F&TM+}k91RobY0Z);1V4@%0C+A`RcOHuIME>d
+zYrbco@n|p|9rp!{$@9j-j|(caXD{3zpI->*pLm&-AdxuYgP%^zij<HLlaj+c*06s*
+z3HYf?>{t6GIq#JJbMsVJ(gfT!2GWb~XJd0Gw3b(<bhe`{Ht2n(>&zR>fS=46TBh<@
+z9skeC2vXtu?dkj{ZOl=fG>M-xTB=WvQ*k36D=NNn>bsQ=FK+r?e!F_nEka2t#4AX1
+z3O=m-_?;>2G;{)<ABk%jt#XfU74imfgE;^DJqHEg4<HikP9S};Wm2jV>gdjYw^iEL
+zUNkAwp!8?2t!qI=NVPW+YDD$eq0;gND~h)nNV0Fwd%r6oXKAf!1FYPl6W4fp98!-5
+zaRw<0z8D%BT0$}|f<<}K7YB+Mo1sb?JH3p!)x!zlUBgKC#*a_9`b1L<j?>|)SXD&Y
+z^^BZ+T{S5qC7|G3hhDw@HE$?LyQkX<0)b>$?)_j?T(aAZjVEs|4YOjqs@#p~@O%?=
+z9ew3{Rn=RTeb_eo{R}y^ZQoZ<n;gQsmr{6ptM3|NZ4kx&4MRu#q94lwTOVmJTq54+
+z@XKU6N6)6o|AOY7-*`Ry1G=P*_-OsM83Z0$iW=M7$6Hw?5vrK^+x+=E>;A3hnG0SC
+zmiGdSJINbSZf;D_{Y$srt|rp**Y0VHY6Er!OD+yGQ>(;{oY8wKzK<dZHS0Zb)30ZY
+zx!ez{u|BkX3v=?6%255YXYbc_On&#+pA)yY1o7=}nZcq36KL(!jY+qSoQFdJMmmJA
+zxVduY<Hujo@|}AQCXdOyY{ya+*<F^#;!igs?cZ*33t$-_josyrLG?@{-ZS^UM#>Vp
+z6B&-kAT?)@hv8Ly@nN+5-G>%yf;fA}czFyO{Dr{0*5{TT4GMs_bkA##>R>WJo1b#t
+z>7JQio?#FOuC3rI#cSc^A3rD=@mA`CO#_{9&Vw?qpm-@eR%u;|2K2}Bkd;4^SiLZr
+zyiLp>2;0xTGX~uy2#Z|!8g)cQol#_{8#7lQ#iH~J4c%j6dLOH}Wg+33xCem&aec~Y
+z?dvyU-E*h#?A<9nJ&2`&xi6~;Bs`*dJ}h7|E1qNEX%@OwV@`>B04t=NjKRG)byNgC
+z5yD#JVL+a((J}N1PmrbYl&82DvOTVBgC6l+*rwT;b6gIUEEmsLfy_d4<YmDhLKIZy
+zqQh@l^`VHoo?mclhNz|&Df^e<rLlQTuYROX;RQUZbyE47i;GE+<0pE70t=6%wCN)o
+z!q|B{ZnlWOLEu0a2SnJD)3|8=A%rmDC4Mp3-Xva5ZRB%S=aXDoZ}U|L4fsxR2le4|
+z%wF-_;`ig~2M!e2on72z?;P;$U#JnWDtfbPHp#|5m-$+nmI~Oo@vbpKwLZkaloq&+
+zs)_0WPcy3gTeeC_Pq()IU5A-KxFN_7vh+_`EC)BbUo9`p0c|q8@<PmU-VJkCp&miP
+zxm9rD(N;UQ?LLVjXoPn()sQ#<^><I@tW#)cpsegk$jdeD@i2n&jL{;qE?B7`F&^`~
+zMMQA)=a0`@OoB&C!$u=Ih2d%|oKfBSk+sKV2QWgkXpUQLq-)mhJ*<nr`qY9QZj8Pb
+zZd$<Sr{{(lxVI?4dmS}4lcO+~L>4Eml47=88OEJd?r(db<YeGZdJR3ve$bmg^sZq2
+z#!XZH;$ACN@~_-Rj_8Z(!19}tcq5BW<UbY7YG>O_qYK|F{kIzDgG6$Ny2frM{xjv<
+h%kzJw#dZt_ILC&xC}RKBvH!UM>}(vZtF2H;{{f>;7c>9>
+
+literal 0
+HcmV?d00001
+
+diff --git a/tests/fixtures/over-12mp.png b/tests/fixtures/over-12mp.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..d7251d72eb96e7cb995cdb5f544c10bb43e679c8
+GIT binary patch
+literal 56255
+zcmeI*ziU%r6vpwl{%V@0l@^gA1fsa<V8Njf3av!iEJcc<4noASgAOG+mJ~z>OIJZe
+z5$R+gi+1x?G5R-D2N5@|h#(Fs@t*QNIk$5JLB55OyluFFPoC$TB_y}c%*_nt59LD$
+zL)F>Jd<gp=*l%uE`j^Ya#d9INy;-eHpS^MK^XB+SQVK~j-x<Alx0O6>6gv4Mr7O+f
+zed%N4PqNVYr2BTeUigwZ9vyp^dF<?o_1*r@)!MawKb1D#5Bq7Vu~GEX(w^nApTfYt
+z>zUIiPuSIfv`Y~PjavkI=om~Iw_ujCo?;rP1+|C*YzvP9wQviz1=}K~fm%?DD8RPx
+zC{PQxU|X;)Vj8FgwTJ?23y%V|a0|8t+ajicT2PB9z_#!xPz$$UTd*x+8mI-ehyrX2
+zj{>!D3%137u`PbQY!(OYRV{pbcE7#yA?L5~(%v2K7vmIZa8X8(Kq3TEKnh5KGJpgU
+zCcsow4v;{CJ}3i7AYlSbMdbhqB<O=OfCLgIz*JNYkU)YyC<90!VFFA=<p2pJ=z}tV
+z1QI5|R8$U-K!QFf13gNV>RT7=Qnl6R-%r*L%ych%JeU29GERa)0*Mev0VyB_$^a5b
+zm;h5zIY0sl`k)LTfrJS#6_o=dkf0CB01`-;08>#pKmrN+pbQ{^gb6Sel>;P@pbyFb
+z5=fW;Q&BlU0txz{3?T8>Bw7ov?MpDj@~<artw$5v_tSTeO=rKRl9RZRK!SEC14tlY
+z0!&5a00|`MgED{w5+=Y@R1T0pf<7n%NFZSXOhx4Y2_)!)GJpgUCcsow4v;{CJ}3i7
+zAYlSbMdbhqB<O=OfCLgIz*JNYdX~6#seI5bHumxA<elQHk?ji)Hp+T}^p=w_kU)Yy
+zC<90!VFFA=<p2pJ=z}tV1QI5|R8$U-K!QFf14tlY0!&5a00|`MgED{w5+=Y@R1T0p
+zf<7n%NFZSXOhx4Y2_)!)GJpgUCcsow4tkfE+S(lNOE34L^mFZLd-#prAK3A3F;3D(
+z0twoo3?PAo2{09v10;~356S=%NSFXqQ8_>Y3HqQ6Ac2GlFcp;pB#@vF$^a5bm;h5z
+gIY0u5f8B>;6Oa23e_cFZZ`*58Jv~=xo~kwe0PnXZvj6}9
+
+literal 0
+HcmV?d00001
+
+diff --git a/tests/photos-browser.cjs b/tests/photos-browser.cjs
+new file mode 100644
+index 0000000..d479f22
+--- /dev/null
++++ b/tests/photos-browser.cjs
+@@ -0,0 +1,415 @@
++const { chromium } = require('playwright'),
++  fs = require('node:fs'),
++  path = require('node:path'),
++  os = require('node:os'),
++  net = require('node:net'),
++  assert = require('node:assert/strict'),
++  crypto = require('node:crypto'),
++  { spawn } = require('node:child_process');
++const root = path.resolve(__dirname, '..'),
++  delay = (ms) => new Promise((r) => setTimeout(r, ms)),
++  png = fs.readFileSync(path.join(__dirname, 'fixtures/entrance-light.png')),
++  digest = crypto.createHash('sha256').update(png).digest('hex');
++async function port() {
++  const s = net.createServer();
++  await new Promise((r) => s.listen(0, '127.0.0.1', r));
++  const n = s.address().port;
++  await new Promise((r) => s.close(r));
++  return n;
++}
++async function rows(p) {
++  return p.evaluate(async () => {
++    const records = await new Promise((resolve, reject) => {
++      const q = indexedDB.open('fieldnotes-kit-v1', 2);
++      q.onerror = () => reject(q.error);
++      q.onsuccess = () => {
++        const db = q.result,
++          r = db.transaction('records').objectStore('records').getAll();
++        r.onsuccess = () => {
++          db.close();
++          resolve(r.result.filter((row) => row.kind === 'draft'));
++        };
++        r.onerror = () => reject(r.error);
++      };
++    });
++    return Promise.all(
++      records.map(async (row) => ({
++        id: row.id,
++        ownerId: row.ownerId,
++        notes: row.form.notes,
++        photos: await Promise.all(
++          row.photos.map(async (photo) => ({
++            name: photo.name,
++            arrayBuffer: photo.bytes instanceof ArrayBuffer,
++            bytes: photo.bytes.byteLength,
++            sha256: [
++              ...new Uint8Array(await crypto.subtle.digest('SHA-256', photo.bytes))
++            ]
++              .map((x) => x.toString(16).padStart(2, '0'))
++              .join('')
++          }))
++        )
++      }))
++    );
++  });
++}
++async function saved(p) {
++  await p.locator('.save-state').filter({ hasText: 'Saved on this device' }).waitFor();
++}
++async function idle(p) {
++  await p.waitForFunction(() => !document.querySelector('fieldset')?.disabled);
++}
++async function pick(
++  p,
++  name = 'entrance-light.png',
++  buffer = png,
++  mimeType = 'image/png'
++) {
++  await p.locator('input[name=photos]').setInputFiles({ name, mimeType, buffer });
++  await idle(p);
++}
++async function rendered(p, count) {
++  try {
++    await p.waitForFunction((count) => {
++      const images = [...document.querySelectorAll('.photo-list img')];
++      return (
++        images.length === count &&
++        images.every((im) => im.complete && im.naturalWidth === 320)
++      );
++    }, count);
++  } catch (error) {
++    console.log(
++      'PHOTO DIAGNOSTIC',
++      await p.locator('main').innerText(),
++      await p
++        .locator('.photo-list img')
++        .evaluateAll((xs) =>
++          xs.map((x) => ({ src: x.src, width: x.naturalWidth, complete: x.complete }))
++        )
++    );
++    await p.screenshot({
++      path: path.join(root, '.local/photo-proof/diagnostic.png'),
++      fullPage: true
++    });
++    throw error;
++  }
++}
++(async () => {
++  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'photo-proof-')),
++    n = await port(),
++    origin = `http://127.0.0.1:${n}`,
++    results = [];
++  let browser;
++  const server = spawn(process.execPath, ['apps/node-api/src/server.mjs'], {
++    cwd: root,
++    env: {
++      ...process.env,
++      PORT: String(n),
++      DATABASE_PATH: path.join(tmp, 'fixture.sqlite3'),
++      SEED_DEMO: '1',
++      SERVE_WEB: '1'
++    },
++    stdio: 'ignore'
++  });
++  try {
++    for (let i = 0; i < 100; i++) {
++      try {
++        if ((await fetch(origin + '/api/health')).ok) break;
++      } catch {}
++      await delay(100);
++    }
++    browser = await chromium.launch({
++      channel: process.env.PWA_BROWSER || 'chrome',
++      headless: true
++    });
++    fs.mkdirSync(path.join(root, '.local/photo-proof'), { recursive: true });
++    for (const width of [390, 1440]) {
++      const c = await browser.newContext({ viewport: { width, height: 900 } });
++      await c.addInitScript(() => {
++        window.revokedPhotoURLs = [];
++        const actual = URL.revokeObjectURL.bind(URL);
++        URL.revokeObjectURL = (url) => {
++          window.revokedPhotoURLs.push(url);
++          actual(url);
++        };
++      });
++      const p = await c.newPage();
++      p.on('dialog', (dialog) => dialog.accept());
++      await p.goto(origin);
++      await p
++        .getByText('Ready for offline reopening on this device.', { exact: true })
++        .waitFor();
++      await p.getByLabel('Username', { exact: true }).fill('Holmes');
++      await p.getByLabel('Password', { exact: true }).fill('community-demo-2026');
++      await p.getByRole('button', { name: 'Sign in', exact: true }).click();
++      await p.getByLabel('Notes', { exact: true }).waitFor();
++      await p.getByLabel('Title', { exact: true }).fill('Entrance light ' + width);
++      await p
++        .getByLabel('Notes', { exact: true })
++        .fill('Synthetic inspection with a local photo.');
++      const scriptBlocked = await p.evaluate(
++        () =>
++          new Promise((resolve) => {
++            const url = URL.createObjectURL(
++                new Blob(['window.fixtureDisallowedBlobScript = true;'], {
++                  type: 'application/javascript'
++                })
++              ),
++              script = document.createElement('script');
++            script.src = url;
++            const finish = () => {
++              script.remove();
++              URL.revokeObjectURL(url);
++              resolve(window.fixtureDisallowedBlobScript !== true);
++            };
++            script.onload = finish;
++            script.onerror = finish;
++            document.head.append(script);
++          })
++      );
++      assert(scriptBlocked, 'Image Blob permission must not enable Blob scripts');
++      await pick(p);
++      await rendered(p, 1);
++      assert.equal((await rows(p)).length, 0);
++      assert((await p.locator('.save-state').innerText()).includes('Unsaved changes'));
++      await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await saved(p);
++      await p.waitForFunction(() => !document.querySelector('main').innerText.includes('Photos added to this draft. Save draft'));
++      let data = await rows(p);
++      assert.equal(data[0].photos[0].sha256, digest);
++      assert(data[0].photos[0].arrayBuffer);
++      await c.setOffline(true);
++      await p.reload();
++      await rendered(p, 1);
++      assert.equal((await rows(p))[0].photos[0].sha256, digest);
++      await pick(p, 'switch-check.png');
++      await rendered(p, 2);
++      await p.evaluate(() => {
++        window.originalPhotoPut = IDBObjectStore.prototype.put;
++        IDBObjectStore.prototype.put = function (value, ...args) {
++          if (value?.kind === 'draft')
++            throw new DOMException('photo quota fixture', 'QuotaExceededError');
++          return window.originalPhotoPut.call(this, value, ...args);
++        };
++      });
++      await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await p.locator('.save-state').filter({ hasText: 'Save failed' }).waitFor();
++      assert.equal((await rows(p))[0].photos.length, 1);
++      assert.equal(await p.locator('.photo-list img').count(), 2);
++      await p.evaluate(() => {
++        IDBObjectStore.prototype.put = window.originalPhotoPut;
++      });
++      await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await saved(p);
++      await p.reload();
++      await rendered(p, 2);
++      assert((await rows(p))[0].photos.every((x) => x.sha256 === digest));
++      const removedURL = await p
++        .getByRole('img', { name: 'switch-check.png', exact: true })
++        .getAttribute('src');
++      await p
++        .getByRole('button', { name: 'Remove switch-check.png', exact: true })
++        .click();
++      await rendered(p, 1);
++      await p.waitForFunction(
++        (url) => window.revokedPhotoURLs.includes(url),
++        removedURL
++      );
++      assert.equal((await rows(p))[0].photos.length, 2);
++      await p.reload();
++      await rendered(p, 2);
++      await p
++        .getByRole('button', { name: 'Remove switch-check.png', exact: true })
++        .click();
++      await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await saved(p);
++      await p.waitForFunction(() => !document.querySelector('main').innerText.includes('Photo removed from the editor. Save draft'));
++      await p.reload();
++      await rendered(p, 1);
++      assert.equal((await rows(p))[0].photos.length, 1);
++      await c.setOffline(false);
++      await p
++        .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++        .waitFor();
++      await p.waitForFunction(
++        () =>
++          !document
++            .querySelector('main')
++            .innerText.includes('Could not reach the server.')
++      );
++      await p.screenshot({
++        path: path.join(root, `.local/photo-proof/photos-${width}.png`),
++        fullPage: true
++      });
++      assert(
++        await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)
++      );
++      const before = await p.locator('.photo-list img').count();
++      for (const fixture of [
++        {
++          name: 'renamed.jpg',
++          mimeType: 'image/jpeg',
++          buffer: png,
++          message: 'does not match'
++        },
++        {
++          name: 'not-a-photo.png',
++          mimeType: 'image/png',
++          buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
++          message: 'Choose a valid JPEG'
++        },
++        {
++          name: 'corrupt.png',
++          mimeType: 'image/png',
++          buffer: Buffer.concat([png.subarray(0, 8), Buffer.alloc(100)]),
++          message: 'cannot be decoded'
++        },
++        {
++          name: 'empty.png',
++          mimeType: 'image/png',
++          buffer: Buffer.alloc(0),
++          message: 'nonempty'
++        },
++        {
++          name: 'too-large.png',
++          mimeType: 'image/png',
++          buffer: Buffer.alloc(2 * 1048576 + 1),
++          message: 'at most 2 MiB'
++        },
++        {
++          name: 'too-many-pixels.png',
++          mimeType: 'image/png',
++          buffer: fs.readFileSync(path.join(__dirname, 'fixtures/over-12mp.png')),
++          message: '12 megapixels'
++        }
++      ]) {
++        await pick(p, fixture.name, fixture.buffer, fixture.mimeType);
++        await p.getByRole('status').filter({ hasText: fixture.message }).waitFor();
++        assert.equal(await p.locator('.photo-list img').count(), before);
++      }
++      await p.locator('input[name=photos]').setInputFiles([
++        { name: 'valid-extra.png', mimeType: 'image/png', buffer: png },
++        { name: 'bad.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') }
++      ]);
++      await p.getByText('Choose a valid JPEG', { exact: false }).waitFor();
++      await idle(p);
++      assert.equal(await p.locator('.photo-list img').count(), before);
++      await p.locator('input[name=photos]').setInputFiles(
++        Array.from({ length: 4 }, (_, i) => ({
++          name: `extra-${i}.png`,
++          mimeType: 'image/png',
++          buffer: png
++        }))
++      );
++      await p.getByText('Attach at most four photos.', { exact: false }).waitFor();
++      await idle(p);
++      assert.equal(await p.locator('.photo-list img').count(), before);
++      // A real second app tab must preserve both a stale photo edit and the accepted original.
++      const second = await c.newPage();
++      await second.goto(origin);
++      await rendered(second, 1);
++      await pick(second, 'second-tab.png');
++      await rendered(second, 2);
++      await p
++        .getByLabel('Notes', { exact: true })
++        .fill('First tab saves a newer revision.');
++      await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await saved(p);
++      await second.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await second.locator('.save-state').filter({ hasText: 'Save failed' }).waitFor();
++      await second
++        .getByRole('button', { name: 'Save separate copy', exact: true })
++        .click();
++      await saved(second);
++      data = await rows(second);
++      assert.equal(data.length, 2);
++      assert.deepEqual(data.map((x) => x.photos.length).sort(), [1, 2]);
++      assert(data.every((x) => x.photos.every((photo) => photo.sha256 === digest)));
++      await second.close();
++      const summaries = await p.evaluate(
++        () =>
++          new Promise((resolve, reject) => {
++            const q = indexedDB.open('fieldnotes-kit-v1', 2);
++            q.onerror = () => reject(q.error);
++            q.onsuccess = () => {
++              const db = q.result,
++                r = db
++                  .transaction('record_summaries')
++                  .objectStore('record_summaries')
++                  .getAll();
++              r.onsuccess = () => {
++                db.close();
++                resolve(r.result.filter((x) => x.kind === 'draft'));
++              };
++            };
++          })
++      );
++      assert(
++        summaries.every((x) =>
++          x.photos.every(
++            (photo) => photo.bytes === undefined && photo.size === png.length
++          )
++        )
++      );
++      await p.getByRole('button', { name: 'New draft', exact: true }).click();
++      await p.locator('input[name=photos]').setInputFiles(
++        Array.from({ length: 4 }, (_, i) => ({
++          name: `total-${i}.png`,
++          mimeType: 'image/png',
++          buffer: Buffer.alloc(2 * 1048576)
++        }))
++      );
++      await p
++        .getByRole('status')
++        .filter({ hasText: 'Keep all attached photos within 6 MiB total.' })
++        .waitFor();
++      await idle(p);
++      assert.equal(await p.locator('.photo-list img').count(), 0);
++      await p.getByRole('button', { name: 'Sign out and lock', exact: true }).click();
++      await p.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
++      assert.equal(await p.locator('.photo-list img').count(), 0);
++      results.push({
++        width,
++        selectedPreviewNotClaimedCommitted: true,
++        actualImageDecoded: true,
++        committedArrayBufferHashMatches: true,
++        offlinePhotoReload: true,
++        quotaFailurePreservesPreviewAndOldBytes: true,
++        removalRequiresCommit: true,
++        committedPhotoChangesClearOnlyTheirOwnPrompts: true,
++        objectURLRevoked: true,
++        blobScriptStillBlocked: true,
++        typeMismatchCorruptUnsupportedEmptyOversizeAndPixelLimitRejected: true,
++        invalidBatchDoesNotPartiallyAttach: true,
++        countAndTotalSizeLimits: true,
++        staleTabSeparateCopyPreservesBothPhotoSets: true,
++        summariesOmitBinaryPayload: true,
++        logoutHidesPreviews: true,
++        noPageOverflow: true
++      });
++      await c.close();
++    }
++    fs.writeFileSync(
++      path.join(root, '.local/photo-proof/results.json'),
++      JSON.stringify(
++        {
++          fixtureSHA256: digest,
++          scope:
++            'Actual isolated built Chrome390/1440 image decode/bytes/storage/error checks; no upload or physical-device certification',
++          results
++        },
++        null,
++        2
++      ) + '\n'
++    );
++    console.log(JSON.stringify(results, null, 2));
++  } finally {
++    if (browser) await browser.close();
++    server.kill('SIGTERM');
++    if (server.exitCode === null) await new Promise((r) => server.once('exit', r));
++    fs.rmSync(tmp, { recursive: true, force: true });
++  }
++})().catch((e) => {
++  console.error(e);
++  process.exit(1);
++});
+diff --git a/tests/shell-browser.cjs b/tests/shell-browser.cjs
+index a8ff515..dd5ec96 100644
+--- a/tests/shell-browser.cjs
++++ b/tests/shell-browser.cjs
+@@ -90,7 +90,7 @@ async function until(fn, label) {
+       await context.setOffline(true);
+       await page.reload();
+       await page
+-        .getByRole('heading', { name: 'Save a draft on this device.', exact: true })
++        .getByRole('heading', { name: 'Keep photos with an offline draft.', exact: true })
+         .waitFor();
+       await page
+         .getByText(
+@@ -203,7 +203,7 @@ async function until(fn, label) {
+     await context.setOffline(true);
+     await first.reload();
+     await first
+-      .getByRole('heading', { name: 'Save a draft on this device.', exact: true })
++      .getByRole('heading', { name: 'Keep photos with an offline draft.', exact: true })
+       .waitFor();
+     await context.setOffline(false);
+     await first.close();
+@@ -262,7 +262,7 @@ async function until(fn, label) {
+       await broken.setOffline(true);
+       await failedPage.reload();
+       await failedPage
+-        .getByRole('heading', { name: 'Save a draft on this device.', exact: true })
++        .getByRole('heading', { name: 'Keep photos with an offline draft.', exact: true })
+         .waitFor();
+       results.push({
+         restoredAssetRetryPreparesSuccessfully: true,
