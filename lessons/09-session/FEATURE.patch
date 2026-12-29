@@ -1,0 +1,1804 @@
+diff --git a/README.md b/README.md
+index c60f225..9a094a5 100644
+--- a/README.md
++++ b/README.md
+@@ -1,12 +1,12 @@
+-> Corrected checkpoint: `node-react/09-session-start-v0.1.2`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
++> Corrected checkpoint: `node-react/09-session-end-v0.1.2`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
+ 
+-# Part08 — Understand errors and sync the original queue
++# Part09 — Renew server access and resume the original queue
+ 
+-Node22.19/Express5 + React19/Vite8. Complete prerequisite is reviewed07 source0b29dc4. This checkpoint adds sequential manual Sync all, explicit status counts/search/filter/pagination, actionable row errors and the last ten local delivery events per snapshot. API shape remains unchanged. Six combined new browser scenario records per390/1440 and nine inherited API/math/browser commands pass. Independent bounded technical review passed after correcting scheduler/batch coordination and interrupted-summary reporting. Portable coordination regression fixtures are included; immutable source delivery, teaching/media/hosting remain separate checks. Teaching/media/hosting/other collection editions are separate and incomplete.
++Node22.19/Express5 + React19/Vite8. Complete prerequisite is reviewed08 source0698998. This checkpoint uses the established server-side session/HttpOnly cookie with a short server-checked access window (five minutes by default), CSRF-protected session renewal and original-owner auth-row resumption. It does not store bearer or refresh credentials in JavaScript, IndexedDB or the public worker. Sixteen API tests and seven authority/relogin browser scenario records per390/1440 pass locally; inherited checks and bounded independent technical review pass after resolving stale recovery guidance. Nine additional focused390px notice/security groups ship as portable regressions. Final source delivery, teaching and media remain separate. Source delivery/teaching/media/hosting/other editions remain incomplete.
+ 
+-Sync all captures the current original-owner queue once and processes oldest queued work first, awaiting each attempt. It does not disable editing another draft. New snapshots wait for a later manual pass; automatic delivery may process them after the batch. It skips live leases and server-requested minimum waits; manual action may override only client backoff. Rejected snapshots remain blocked. Stop after current attempt retains unattempted rows; the in-flight receipt may still finish. Original server identity is checked before the batch and each send. Another account cannot adopt local work.
++If short access expires while the longer30day server session still exists, the client requests one shared renewal and replays a protected request at most once. The server independently checks its stored session and the existing CSRF/origin protections. A missing, revoked or expired server session requires login. This is cookie-session access renewal, not an OAuth refresh-token tutorial. Device times/local account labels never authorize uploads.
+ 
+-Search covers all loaded compact metadata, not only the first twenty visible rows. Status counts include every loaded snapshot. History is bounded to ten local events, not a server audit log or a guarantee of remote acceptance. Older snapshots can have no history. Sent still requires a valid receipt committed locally; a failed delivery retains the same original owner/operation/form/photo bytes. Correct a rejected snapshot with Copy to new draft/new ID.
++Original-owner login or verified renewed-session entry moves only that owner's auth snapshots back to eligible queued state without changing operation ID/form/photo bytes. Automatic delivery resumes when enabled; a persisted Pause remains paused until explicit Resume/Send/Sync all. Another cookie identity cannot adopt the local workspace. Failed login and failed dirty saves retain the queue and editor text. A transient renewal503 retains its server minimum and unconfirmed original operation.
+ 
+ ```sh
+ nvm use
+@@ -14,6 +14,7 @@ npm ci
+ npm test
+ npm run test:scheduler
+ npm run test:browser:sync
++npm run test:browser:session
+ npm run build
+ SEED_DEMO=1 SERVE_WEB=1 npm run start:api
+ ```
+@@ -30,7 +31,7 @@ A two-minute original-owner lease coordinates views; server owner/operation uniq
+ 
+ Use the Automatic sync checkbox to persist pause/resume. The preference shows Saving until its transaction commits and rolls back visibly on failure. Pause prevents the next automatic lease; an already-started request may finish. Another view's stored pause is checked in the same IndexedDB transaction as an automatic claim, even if its message was missed. Manual Send remains available when paused.
+ 
+-401/owner failures stop a row in auth;422/409/413 block it. Automatic retry does not repeatedly submit terminal rows. In this checkpoint an auth row remains manual after original-owner login; later renewed-session recovery adds automatic resumption. Rejected contents need a new corrected draft/ID. Do not change a frozen retry body or remove original history.
++401/owner failures stop a row in auth;422/409/413 block it. Automatic retry does not repeatedly submit terminal rows. Original-owner login makes auth snapshots eligible again; automatic mode resumes them while Pause continues to honor explicit manual control. Rejected contents need a new corrected draft/ID. Do not change a frozen retry body or remove original history.
+ 
+ Background receipt/error guidance preserves unrelated save failures. Error details and next eligible automatic time stay on the affected row; preference persistence has its own status. Failed draft saves must stay open with text intact. Browser data can be removed/evicted; it is not an external backup or local encryption.
+ 
+diff --git a/apps/node-api/src/app.mjs b/apps/node-api/src/app.mjs
+index ea4059c..5ff576e 100644
+--- a/apps/node-api/src/app.mjs
++++ b/apps/node-api/src/app.mjs
+@@ -14,10 +14,17 @@ export function createApp(options = {}) {
+     production = false,
+     demo = false,
+     staticRoot = null,
+-    trustProxy = false
++    trustProxy = false,
++    accessDurationMs = 5 * 60 * 1000
+   } = options;
+   if (production && (secret.length < 32 || secret.startsWith('local-test')))
+     throw Error('Production requires SESSION_SECRET.');
++  if (
++    !Number.isFinite(accessDurationMs) ||
++    accessDurationMs < 1 ||
++    accessDurationMs > 86400000
++  )
++    throw Error('Access duration must be between1ms and one day.');
+   const db = openDatabase(database);
+   if (demo) seedDemo(db);
+   const store = new SQLiteSessions(db),
+@@ -44,6 +51,7 @@ export function createApp(options = {}) {
+         '/session': 'GET',
+         '/login': 'POST',
+         '/logout': 'POST',
++        '/renew': 'POST',
+         '/lookups': 'GET',
+         '/submissions': 'GET, POST'
+       }[req.path] ||
+@@ -80,8 +88,18 @@ export function createApp(options = {}) {
+     })
+   );
+   const { generateToken, csrfSynchronisedProtection } = csrfSync();
++  const currentAccess = (req) =>
++    Boolean(
++      req.session.user &&
++      Number.isFinite(req.session.accessUntil) &&
++      req.session.accessUntil > Date.now()
++    );
+   app.get('/api/session', (req, res) =>
+-    res.json({ user: req.session.user || null, csrfToken: generateToken(req) })
++    res.json({
++      user: currentAccess(req) ? req.session.user : null,
++      renewalAvailable: Boolean(req.session.user && !currentAccess(req)),
++      csrfToken: generateToken(req)
++    })
+   );
+   app.use('/api', (req, res, next) => {
+     if (
+@@ -117,12 +135,29 @@ export function createApp(options = {}) {
+       req.session.regenerate((error) => (error ? reject(error) : resolve()))
+     );
+     req.session.user = user;
++    req.session.accessUntil = Date.now() + accessDurationMs;
+     const csrfToken = generateToken(req);
+     await new Promise((resolve, reject) =>
+       req.session.save((error) => (error ? reject(error) : resolve()))
+     );
+     res.json({ user, csrfToken });
+   });
++  // Renewal uses the existing server-side session, HttpOnly cookie and CSRF library.
++  // There is no bearer/refresh credential stored in browser JavaScript or public cache.
++  app.post('/api/renew', async (req, res) => {
++    if (!req.session.user)
++      return res
++        .status(401)
++        .json({
++          error: { code: 'auth', message: 'Sign in again to renew server access.' }
++        });
++    req.session.accessUntil = Date.now() + accessDurationMs;
++    const csrfToken = generateToken(req);
++    await new Promise((resolve, reject) =>
++      req.session.save((error) => (error ? reject(error) : resolve()))
++    );
++    res.json({ user: req.session.user, csrfToken });
++  });
+   app.post('/api/logout', async (req, res) => {
+     await new Promise((resolve, reject) =>
+       req.session.destroy((error) => (error ? reject(error) : resolve()))
+@@ -135,6 +170,27 @@ export function createApp(options = {}) {
+     });
+     res.json({ ok: true });
+   });
++  app.use('/api', (req, res, next) => {
++    if (!req.session.user)
++      return res
++        .status(401)
++        .json({
++          error: {
++            code: 'auth',
++            message: 'Sign in before accessing saved reports and choices.'
++          }
++        });
++    if (!currentAccess(req))
++      return res
++        .status(401)
++        .json({
++          error: {
++            code: 'access_expired',
++            message: 'Short server access expired. Renew this session or sign in again.'
++          }
++        });
++    next();
++  });
+   app.get('/api/lookups', (req, res) => {
+     if (!req.session.user)
+       return res.status(401).json({
+diff --git a/apps/node-api/test/auth.test.mjs b/apps/node-api/test/auth.test.mjs
+index 90d33c3..d1d724b 100644
+--- a/apps/node-api/test/auth.test.mjs
++++ b/apps/node-api/test/auth.test.mjs
+@@ -138,3 +138,43 @@ test('private responses are uncached and unsupported methods fail', () =>
+     assert.equal((await client.call('lookups', {})).status, 405);
+     assert.equal((await client.call('not-present')).status, 404);
+   }));
++
++test('expired short access requires real cookie-session renewal before protected reads', () =>
++  fixture(
++    async (client) => {
++      const signed = await client.login();
++      const original = signed.data.user.id;
++      await new Promise((resolve) => setTimeout(resolve, 350));
++      const expired = await client.call('lookups');
++      assert.equal(expired.status, 401);
++      assert.equal(expired.data.error.code, 'access_expired');
++      const session = await client.call('session');
++      assert.equal(session.data.user, null);
++      assert.equal(session.data.renewalAvailable, true);
++      const renewed = await client.call('renew', {});
++      assert.equal(renewed.status, 200);
++      assert.equal(renewed.data.user.id, original);
++      assert.equal((await client.call('lookups')).status, 200);
++    },
++    { accessDurationMs: 300 }
++  ));
++
++test('renewal retains CSRF and same-origin checks and cannot restore a destroyed session', () =>
++  fixture(async (client) => {
++    await client.login();
++    assert.equal(
++      (await client.call('renew', {}, { 'X-CSRF-Token': 'invalid' })).status,
++      403
++    );
++    assert.equal(
++      (await client.call('renew', {}, { Origin: 'https://other.invalid' })).status,
++      403
++    );
++    assert.equal((await client.call('renew', {})).status, 200);
++    await client.call('logout', {});
++    await client.call('session');
++    const denied = await client.call('renew', {});
++    assert.equal(denied.status, 401);
++    assert.equal(denied.data.error.code, 'auth');
++    assert.equal((await client.call('session')).data.renewalAvailable, false);
++  }));
+diff --git a/apps/react-web/src/main.jsx b/apps/react-web/src/main.jsx
+index 70f7e68..875728e 100644
+--- a/apps/react-web/src/main.jsx
++++ b/apps/react-web/src/main.jsx
+@@ -93,15 +93,22 @@ function App() {
+   );
+   return (
+     <main>
+-      <p className="eyebrow">FIELDNOTES / PART08 / NODE + REACT</p>
+-      <h1>Know what synced. Fix what did not.</h1>
++      <p className="eyebrow">FIELDNOTES / PART09 / NODE + REACT</p>
++      <h1>Sign in again. Keep every saved form.</h1>
+       <p className="intro">
+         Download reference lists while connected, then choose a location, room and
+         category offline. Freeze an explicit form and photo snapshot in the outbox, then
+         retry it while this app can run. Pause automatic sync whenever needed.
+       </p>
+       <OfflineShell />
+-      {!state.draft && <div role="status">{state.notice}</div>}
++      <p role="status" data-session-recovery>
++        {state.authorityStatus}
++      </p>
++      {!state.draft && (
++        <div role="status" data-workspace-notice>
++          {state.notice}
++        </div>
++      )}
+       {!state.ready ? (
+         <p>Opening your workspace…</p>
+       ) : (
+@@ -561,8 +568,9 @@ function App() {
+                       {row.receipt && <span>Server receipt: {row.receipt}</span>}
+                       {row.status === 'auth' && (
+                         <p>
+-                          Sign in as this snapshot’s original account, then Send or Sync
+-                          all. The saved form and photos are retained.
++                          Sign in as this snapshot’s original account. Automatic
++                          delivery resumes when enabled; otherwise use Send or Sync all.
++                          The saved form and photos are retained.
+                         </p>
+                       )}
+                       {row.status === 'blocked' && (
+diff --git a/docs/IMPLEMENTATION.md b/docs/IMPLEMENTATION.md
+index fe32d6b..193dab0 100644
+--- a/docs/IMPLEMENTATION.md
++++ b/docs/IMPLEMENTATION.md
+@@ -1,3 +1,13 @@
++# Checkpoint09 server authority and relogin recovery
++
++The server stores accessUntil with its existing session data. GETsession returns current short-access identity, a renewalAvailable marker when an established longer session remains, and CSRF from the established library. POSTrenew requires the same HttpOnly cookie, CSRF and origin checks, then extends short access for that server-session account. Protected choices/submissions/photos independently return401access_expired after the short window, or401auth when no server session exists. Login regenerates the session and grants short access; logout destroys it. No custom JWT/signature scheme or JavaScript refresh credential is introduced. Test-only factory accessDurationMs can shorten time in isolated API tests; ordinary server uses five minutes and exposes no expiry/fault endpoint.
++
++The shared core retains one in-process renewal promise and permits one replay, excluding login/logout/renew from automatic recursion. It verifies renewed identity against the open local owner before replaying a frozen operation. Interactive login/logout obtains CSRF without trying to renew a different stale cookie identity. Existing CSRF one-retry handling remains. A transient renewal failure is not a claim the report failed to save; preserve original payload and Retry-After. Long-session loss requires user login, not repeated credential attempts.
++
++After verified original-owner enter, guarded per-row transactions resume only auth snapshots belonging to that owner, retain any server minimum and record bounded local history. Existing queued/sending/sent/blocked states are not reset. A paused preference is honored. Separate draft state is retained; dirty-save failure prevents destructive login transitions. The immutable original still requires a valid receipt committed locally before Sent.
++
++Sixteen local API tests and seven new built-React browser scenario records per390/1440 pass, including actual stored short-expiry, revoked server sessions, wrong password, different cookie identity, real shared renewal with concurrent protected read/send, paused relogin, explicit503renewal minimum and dirty-quota/login gating. New browser cases use a fresh real app/database per scenario so the shipped login rate limiter is not weakened to run tests. Inherited checks and bounded independent technical review pass after resolving superseded renewal/same-row auth guidance. The core tracks recovery state and matching-row notice codes, preserving unrelated save/validation/different unresolved row warnings. Nine separate390px notice/security regression groups are included; final source delivery/teaching/media remain separate. Physical-device/public-hosting/other-edition/owner approval is not claimed.
++
+ # Checkpoint08 manual sync and delivery dashboard
+ 
+ Sync all captures original-owner IDs, sorts oldest-first and awaits each existing sendOne call. It holds an independent batch flag so the automatic timer and another manual batch cannot race its in-process sender, while draft inputs remain usable. Each ID is reread and owner/status/server-minimum/live-lease checked immediately before sending. The existing IDB lease and server unique key remain final cross-view/duplicate protection. Manual action does not bypass server minimums; automatic Pause does not disable explicit manual sync.
+@@ -18,6 +28,6 @@ Delivery has a separate in-process flag from local editor transactions, so backg
+ 
+ `sync-settings:<ownerId>` contains only the original owner, boolean preference and timestamps. The checkbox may reflect a pending intent immediately, but a separate status reports Saving, confirmed transaction completion, or failed persistence with previous mode restored. Scheduler status and preference error status are separate so an unrelated delivery cannot hide a failed preference save. Existing save/reference/session warning scopes remain.
+ 
+-Retryable network/5xx/rate failures retain the original row and persisted next time.429/503 retry hints are honored as lower bounds.401/owner and terminal validation stop automatic row repetition. No automatic auth-row resumption until the later session-recovery feature. Manual actions respect a server hint but may override client backoff. Local storage trouble backs off live delivery checks rather than spinning every timer tick. A server acceptance followed by a lost acknowledgement/local receipt failure must retry the unchanged operation.
++Retryable network/5xx/rate failures retain the original row and persisted next time.429/503 retry hints are honored as lower bounds.401/owner and terminal validation stop automatic row repetition. Checkpoint09 adds original-owner auth-row resumption after verified login/session recovery; the historical07 implementation did not. Manual actions respect a server hint but may override client backoff. Local storage trouble backs off live delivery checks rather than spinning every timer tick. A server acceptance followed by a lost acknowledgement/local receipt failure must retry the unchanged operation.
+ 
+ Tests deliberately use actual temporary Node/SQLite/Chrome, a real503 acknowledgement response, held real requests, storage exceptions and explicit abandoned-lease fixtures. Report fixture scope honestly; an injected lease is not a claim a physical phone was suspended. No service-worker-only background uploader, closed-phone deadline, unlimited storage or cross-account switching is implemented here. The exact source has a bounded independent technical pass; delivery, teaching/media and publication remain separate.
+diff --git a/package.json b/package.json
+index 2ed20d2..bba518a 100644
+--- a/package.json
++++ b/package.json
+@@ -25,6 +25,7 @@
+     "test:scheduler": "node --test tests/retry-schedule.test.mjs",
+     "test:browser:retries": "npm run build && node tests/retries-browser.cjs",
+     "test:browser:sync": "npm run build && node tests/sync-browser.cjs && node tests/sync-coordination-browser.mjs",
++    "test:browser:session": "npm run build && node tests/session-recovery-browser.cjs && node tests/session-notice-browser.mjs && node tests/session-security-browser.mjs",
+     "test:browser:navigation": "npm run build && node tests/navigation-browser.cjs"
+   },
+   "devDependencies": {
+diff --git a/packages/contracts/README.md b/packages/contracts/README.md
+index 445aa17..ea07f1e 100644
+--- a/packages/contracts/README.md
++++ b/packages/contracts/README.md
+@@ -1,11 +1,12 @@
+-# API contract: Node checkpoint08
++# API contract: Node checkpoint09
+ 
+-This document describes the Node/Express implementation in this checkpoint. Other backends/frontends and the advertised nine pairings have **not** been implemented or verified here. A schema or this document alone does not establish interoperability. Full-account switching and renewed-session recovery remain later work. Inherited07 retry behavior and the new08dashboard/batch implementation have bounded local technical passes; the wire endpoints below retain checkpoint06 shape. Valid Retry-After on429/503 is used as a stored lower bound by the client.
++This document describes the Node/Express implementation in this checkpoint. Other backends/frontends and the advertised nine pairings have **not** been implemented or verified here. A schema or this document alone does not establish interoperability. Full-account switching remains later work. Checkpoint09 adds cookie-session short-access renewal and original-owner relogin resumption; its bounded local technical review passes. Inherited07 retry behavior and the new08dashboard/batch implementation have bounded local technical passes; the wire endpoints below retain checkpoint06 shape. Valid Retry-After on429/503 is used as a stored lower bound by the client.
+ 
+ All endpoints share the app's origin. Protected responses use Cache-Control: no-store and stay outside the public worker cache. Session identity comes from the HttpOnly, SameSite=Lax cookie. Mutations require the current X-CSRF-Token from session/login responses; a supplied Origin must match the app's expected origin. The browser sends credentials same-origin. Server cookies are Secure in configured production mode.
+ 
+ - GET /api/health: public status/backend/contractVersion.
+-- GET /api/session: `{user: null | {id: string, name: string}, csrfToken: string}`.
++- GET /api/session: `{user: null | {id: string, name: string}, renewalAvailable: boolean, csrfToken: string}`. user requires current short access; renewalAvailable indicates an existing server session can attempt renewal. It does not itself grant protected access.
++- POST /api/renew: `{}`; existing session cookie plus CSRF/origin checks; extends short access for that server account and returns `{user, csrfToken}`. No server session returns401auth. Protected endpoints return401access_expired for expired short access. The client may renew/replay once and must retain the original local owner/operation payload.
+ - POST /api/login: `{username, password}`; returns user and a new CSRF token after session regeneration. Rate limited.
+ - POST /api/logout: `{}`; destroys the session and clears its cookie. A local lock and deferred server sign-out are separate concerns.
+ - GET /api/lookups: authenticated `{version, locations: [{id,name,rooms: string[]}], categories: string[]}`. Cached copies do not override server submission validation.
+diff --git a/packages/offline-core/engine.js b/packages/offline-core/engine.js
+index 10c7610..f782103 100644
+--- a/packages/offline-core/engine.js
++++ b/packages/offline-core/engine.js
+@@ -19,6 +19,8 @@ export class Fieldnotes {
+       logoutPending: false,
+       user: null,
+       needsLogin: true,
++      authorityStatus: '',
++      authorityState: 'idle',
+       draft: null,
+       dirty: false,
+       busy: false,
+@@ -32,6 +34,7 @@ export class Fieldnotes {
+       notice: '',
+       noticeFor: null,
+       noticeRecordId: null,
++      noticeCode: null,
+       references: null,
+       referenceStatus: 'Lists not downloaded yet.',
+       outbox: [],
+@@ -57,8 +60,8 @@ export class Fieldnotes {
+     this.snapshot = { ...this.snapshot, ...patch };
+     for (const fn of this.listeners) fn();
+   }
+-  notify(notice, noticeFor = 'general', noticeRecordId = null) {
+-    this.set({ notice, noticeFor, noticeRecordId });
++  notify(notice, noticeFor = 'general', noticeRecordId = null, noticeCode = null) {
++    this.set({ notice, noticeFor, noticeRecordId, noticeCode });
+   }
+   broadcast() {
+     this.channel?.postMessage({ changed: true });
+@@ -70,7 +73,8 @@ export class Fieldnotes {
+       this.notify(
+         error.message || 'The operation did not complete.',
+         error.noticeFor || 'general',
+-        error.noticeRecordId || null
++        error.noticeRecordId || null,
++        error.code || null
+       );
+     }
+   }
+@@ -137,6 +141,16 @@ export class Fieldnotes {
+         'connection'
+       );
+     if (data.csrfToken) this.csrf = data.csrfToken;
++    const mayRenew = retry && !['renew', 'login', 'logout'].includes(route);
++    if (
++      mayRenew &&
++      ((response.status === 401 && data.error?.code === 'access_expired') ||
++        (response.ok && route === 'session' && data.renewalAvailable === true))
++    ) {
++      await this.renewAuthority();
++      return this.api(route, body, false);
++    }
++
+     if (!response.ok) {
+       if (
+         (response.status === 401 && route !== 'login') ||
+@@ -161,8 +175,109 @@ export class Fieldnotes {
+               : 'general'
+       );
+     }
++    if (
++      response.ok &&
++      route === 'session' &&
++      data.user === null &&
++      data.renewalAvailable !== true
++    )
++      this.set({
++        authorityState: 'needs-login',
++        authorityStatus:
++          'Sign in as the original account to restore server access. Saved forms remain on this device.'
++      });
+     return data;
+   }
++  async renewAuthority() {
++    if (!this.renewing) {
++      const ownerId = this.snapshot.user?.id;
++      this.set({
++        authorityStatus: 'Renewing short server access…',
++        authorityState: 'renewing'
++      });
++      this.renewing = this.api('renew', {}, false)
++        .then((result) => {
++          if (!result.user?.id || (ownerId && result.user.id !== ownerId))
++            throw Object.assign(
++              Error(
++                'The server account changed. Sign in as the queued forms’ original account.'
++              ),
++              { status: 401, code: 'owner' }
++            );
++          this.set({
++            needsLogin: false,
++            authorityState: 'verified',
++            authorityStatus:
++              'Server access renewed. Original snapshots remain unchanged.'
++          });
++          return result;
++        })
++        .catch((error) => {
++          this.set({
++            needsLogin: true,
++            authorityState: 'error',
++            authorityStatus:
++              'Access could not renew: ' +
++              error.message +
++              ' Saved forms and photos remain on this device.'
++          });
++          throw error;
++        })
++        .finally(() => {
++          this.renewing = null;
++        });
++    }
++    return this.renewing;
++  }
++  async resumeOriginalAuthRows(ownerId) {
++    if (this.snapshot.user?.id !== ownerId) return;
++    for (const row of this.snapshot.outbox.filter(
++      (row) => row.ownerId === ownerId && row.status === 'auth'
++    )) {
++      await change(
++        row.id,
++        (current) => {
++          if (
++            !current ||
++            current.ownerId !== ownerId ||
++            current.kind !== 'submission' ||
++            current.status !== 'auth'
++          )
++            return undefined;
++          return {
++            ...current,
++            status: 'queued',
++            nextAttemptAt: Math.max(Date.now(), current.retryNotBefore || 0),
++            updated: Date.now(),
++            error: null,
++            history: event(
++              current,
++              'queued',
++              'Original server account verified again. The unchanged snapshot is eligible to resume.'
++            )
++          };
++        },
++        ownerId
++      );
++    }
++    await this.refresh();
++    const hinted = this.snapshot.outbox.find(
++      (row) => row.id === this.snapshot.noticeRecordId
++    );
++    if (
++      this.snapshot.noticeFor === 'outbox' &&
++      ['auth', 'owner', 'access_expired'].includes(this.snapshot.noticeCode) &&
++      hinted?.ownerId === ownerId &&
++      hinted.status === 'queued' &&
++      !hinted.error
++    )
++      this.notify(
++        'Original server account verified. This unchanged snapshot is queued; automatic delivery follows the saved preference, or use Send.',
++        'outbox',
++        hinted.id
++      );
++    this.broadcast();
++  }
+   async start() {
+     if (this.starting) return this.starting;
+     this.starting = (async () => {
+@@ -248,6 +363,15 @@ export class Fieldnotes {
+     await this.refresh();
+     await this.loadReferences();
+     await this.loadSyncSettings();
++    if (authenticated) {
++      await this.resumeOriginalAuthRows(user.id);
++      if (['error', 'needs-login'].includes(this.snapshot.authorityState))
++        this.set({
++          authorityState: 'verified',
++          authorityStatus:
++            'Original server account verified. Saved forms and photos remain available.'
++        });
++    }
+     if (!active) {
+       const latest = this.snapshot.records[0],
+         row = latest ? await read(latest.id) : null;
+@@ -310,7 +434,7 @@ export class Fieldnotes {
+         try {
+           await this.finishLogout();
+         } catch {}
+-        await this.api('session');
++        await this.api('session', undefined, false);
+         const result = await this.api('login', { username, password });
+         try {
+           await this.enter(result.user, true);
+@@ -333,6 +457,8 @@ export class Fieldnotes {
+         if (owner) await put({ ...owner, locked: true, logoutPending: true });
+         this.set({
+           user: null,
++          authorityState: 'idle',
++          authorityStatus: '',
+           references: null,
+           referenceStatus: 'Lists are locked with this workspace.',
+           draft: null,
+@@ -366,7 +492,7 @@ export class Fieldnotes {
+       return;
+     }
+     try {
+-      await this.api('session');
++      await this.api('session', undefined, false);
+       await this.api('logout', {});
+       await change('device-owner', (row) =>
+         row?.locked ? { ...row, logoutPending: false } : undefined
+@@ -919,7 +1045,7 @@ export class Fieldnotes {
+           else skipped++;
+         } catch (error) {
+           failed++;
+-          this.deliveryNotice(error.message, id);
++          this.deliveryNotice(error.message, id, error.code || null);
+           if (this.snapshot.needsLogin || this.snapshot.user?.id !== ownerId) {
+             stopReason =
+               'The connection or original server account needs attention: ' +
+@@ -986,12 +1112,12 @@ export class Fieldnotes {
+       this.set({ deliveryBusy: false });
+     }
+   }
+-  deliveryNotice(message, id) {
++  deliveryNotice(message, id, code = null) {
+     if (
+       !this.snapshot.notice ||
+       (this.snapshot.noticeFor === 'outbox' && this.snapshot.noticeRecordId === id)
+     )
+-      this.notify(message, 'outbox', id);
++      this.notify(message, 'outbox', id, code);
+   }
+   syncHint(message) {
+     if (this.snapshot.syncStatus !== message) this.set({ syncStatus: message });
+@@ -1120,7 +1246,7 @@ export class Fieldnotes {
+         await this.sendOne(pending[0].id, { automatic: true });
+       } catch (error) {
+         if (!error.deliveryAttemptRecorded) this.storageRetryAt = Date.now() + 30000;
+-        this.deliveryNotice(error.message, pending[0].id);
++        this.deliveryNotice(error.message, pending[0].id, error.code || null);
+       }
+     } finally {
+       this.tickBusy = false;
+@@ -1192,8 +1318,17 @@ export class Fieldnotes {
+             ['queued', 'auth', 'blocked'].includes(row.status) &&
+             row.error?.message
+         );
+-        if (failed && this.snapshot.notice !== failed.error.message)
+-          this.notify(failed.error.message, 'outbox', failed.id);
++        if (
++          failed &&
++          (this.snapshot.notice !== failed.error.message ||
++            this.snapshot.noticeCode !== (failed.error.code || null))
++        )
++          this.notify(
++            failed.error.message,
++            'outbox',
++            failed.id,
++            failed.error.code || null
++          );
+       }
+     }
+   }
+diff --git a/tests/drafts-browser.cjs b/tests/drafts-browser.cjs
+index b602d2f..466f799 100644
+--- a/tests/drafts-browser.cjs
++++ b/tests/drafts-browser.cjs
+@@ -367,10 +367,10 @@ async function saved(page) {
+           /password/i.test(el.textContent)
+         )
+       );
+-      const credentialMessage = await p.locator('main > [role=status]').innerText();
++      const credentialMessage = await p.locator('[data-workspace-notice]').innerText();
+       await delay(1200);
+       assert.equal(
+-        await p.locator('main > [role=status]').innerText(),
++        await p.locator('[data-workspace-notice]').innerText(),
+         credentialMessage
+       );
+       await login(p);
+diff --git a/tests/retries-browser.cjs b/tests/retries-browser.cjs
+index 280ca07..ab489b5 100644
+--- a/tests/retries-browser.cjs
++++ b/tests/retries-browser.cjs
+@@ -317,15 +317,11 @@ async function save(p) {
+       assert.equal(count(x.id), 0);
+       assert.equal((await state(p)).find((r) => r.id === x.id).attempts, 1);
+       await login(p);
+-      await delay(1200);
+-      await status(x.row, 'auth');
+-      await x.row
+-        .getByRole('button', { name: 'Send Expired account report', exact: true })
+-        .click();
+       await status(x.row, 'sent');
++      assert.equal(count(x.id), 1);
+       results.push({
+         width,
+-        authFailureStopsAutomaticRetryAndOriginalOwnerCanManuallyResume: true
++        authFailureStopsUntilOriginalOwnerLoginThenAutomaticallyResumes: true
+       });
+       const old = [...LOOKUPS.categories];
+       LOOKUPS.categories.splice(0, LOOKUPS.categories.length, 'Other');
+diff --git a/tests/session-notice-browser.mjs b/tests/session-notice-browser.mjs
+new file mode 100644
+index 0000000..e9c36b9
+--- /dev/null
++++ b/tests/session-notice-browser.mjs
+@@ -0,0 +1,321 @@
++import fs from 'node:fs';
++import path from 'node:path';
++import os from 'node:os';
++import assert from 'node:assert/strict';
++import { createRequire } from 'node:module';
++import { pathToFileURL, fileURLToPath } from 'node:url';
++import { createHash } from 'node:crypto';
++// Regression probes originally authored by the independent Part09 reviewer.
++const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
++  out = path.join(root, '.local/session-notice-proof'),
++  require = createRequire(root + '/package.json'),
++  { chromium } = require('playwright'),
++  { createApp } = await import(pathToFileURL(root + '/apps/node-api/src/app.mjs'));
++fs.mkdirSync(out, { recursive: true });
++const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'independent-session-')),
++  dist = temp + '/dist';
++fs.cpSync(root + '/apps/react-web/dist', dist, { recursive: true });
++let browser;
++const results = {},
++  app = createApp({ demo: true, database: temp + '/proof.sqlite3', staticRoot: dist }),
++  server = app.listen(0, '127.0.0.1');
++await new Promise((r) => server.once('listening', r));
++const origin = 'http://127.0.0.1:' + server.address().port,
++  sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
++  expire = () =>
++    app.locals.db.exec("UPDATE sessions SET data=json_set(data,'$.accessUntil',0)"),
++  revoke = () => app.locals.db.exec('DELETE FROM sessions'),
++  hash = (b) => createHash('sha256').update(b).digest('hex');
++const count = (id) =>
++  app.locals.db
++    .prepare('SELECT COUNT(*) AS n FROM reports WHERE operation_id=?')
++    .get(id).n;
++const rows = (p) =>
++  p.evaluate(
++    () =>
++      new Promise((resolve, reject) => {
++        const q = indexedDB.open('fieldnotes-kit-v1', 2);
++        q.onsuccess = () => {
++          const db = q.result,
++            r = db.transaction('records').objectStore('records').getAll();
++          r.onsuccess = () => {
++            resolve(
++              r.result.map((x) => ({
++                ...x,
++                photos: x.photos?.map((y) => ({ ...y, bytes: y.bytes.byteLength }))
++              }))
++            );
++            db.close();
++          };
++          r.onerror = () => reject(r.error);
++        };
++      })
++  );
++async function setup() {
++  const c = await browser.newContext({ viewport: { width: 390, height: 900 } }),
++    p = await c.newPage();
++  p.setDefaultTimeout(14000);
++  await p.goto(origin);
++  await p.getByLabel('Username', { exact: true }).fill('Holmes');
++  await p.getByLabel('Password', { exact: true }).fill('community-demo-2026');
++  await p.getByRole('button', { name: 'Sign in', exact: true }).click();
++  await p
++    .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++    .waitFor();
++  await p
++    .getByRole('button', { name: 'Download reference lists', exact: true })
++    .click();
++  await p
++    .locator('[data-reference-status]')
++    .filter({ hasText: 'Reference lists committed' })
++    .waitFor();
++  await p
++    .getByLabel('Automatic sync while this app is open', { exact: true })
++    .uncheck();
++  await p
++    .locator('[data-sync-preference]')
++    .filter({ hasText: 'saved on this device' })
++    .waitFor();
++  return { c, p };
++}
++async function queue(p, title) {
++  await p.getByLabel('Title', { exact: true }).fill(title);
++  await p.getByLabel('Notes', { exact: true }).fill('Original ' + title);
++  await p.getByLabel('Location', { exact: true }).selectOption('hall');
++  await p.getByLabel('Room', { exact: true }).selectOption('Kitchen');
++  await p.getByLabel('Category', { exact: true }).selectOption('Lighting');
++  await p
++    .getByLabel('Add photos', { exact: true })
++    .setInputFiles(root + '/tests/fixtures/entrance-light.png');
++  await p.locator('.photo img').waitFor();
++  await p
++    .getByRole('button', { name: 'Queue immutable snapshot', exact: true })
++    .click();
++  const row = p.locator('[data-outbox-id]').filter({ hasText: title });
++  await row.waitFor();
++  return { id: await row.getAttribute('data-outbox-id'), row };
++}
++async function state(row, s) {
++  await row
++    .locator('[data-delivery-status]')
++    .filter({ hasText: s + ' ·' })
++    .waitFor();
++}
++const wait = async (fn) => {
++  for (let i = 0; i < 500; i++) {
++    if (await fn()) return;
++    await sleep(20);
++  }
++  throw Error('Independent gate did not arrive');
++};
++const global = (p) => p.locator('form.panel > div[role=status]');
++try {
++  browser = await chromium.launch({ channel: 'chrome', headless: true });
++  {
++    const { c, p } = await setup();
++    const x = await queue(p, 'Fresh login banner');
++    expire();
++    await p.route('**/api/renew', (r) =>
++      r.fulfill({
++        status: 401,
++        contentType: 'application/json',
++        body: JSON.stringify({
++          error: { code: 'auth', message: 'Independent revocation during renewal' }
++        })
++      })
++    );
++    await x.row
++      .getByRole('button', { name: 'Send Fresh login banner', exact: true })
++      .click();
++    await state(x.row, 'auth');
++    await p
++      .locator('[data-session-recovery]')
++      .filter({ hasText: 'Access could not renew' })
++      .waitFor();
++    await p.unroute('**/api/renew');
++    await p.getByLabel('Username', { exact: true }).fill('Holmes');
++    await p.getByLabel('Password', { exact: true }).fill('community-demo-2026');
++    await p.getByRole('button', { name: 'Sign in', exact: true }).click();
++    await p
++      .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++      .waitFor();
++    await state(x.row, 'queued');
++    assert(
++      !/Access could not renew/.test(
++        await p.locator('[data-session-recovery]').innerText()
++      )
++    );
++    results.successfulLoginResolvesRenewalFailureBanner = {
++      banner: await p.locator('[data-session-recovery]').innerText(),
++      workspace: await p
++        .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++        .innerText(),
++      globalNotice: await global(p).innerText(),
++      rowStatus: (await rows(p)).find((r) => r.id === x.id).status
++    };
++    await p.screenshot({
++      path: out + '/revision3-renewal-after-login-390.png',
++      fullPage: true
++    });
++    await c.close();
++  }
++  {
++    const { c, p } = await setup();
++    const x = await queue(p, 'Other view verified auth');
++    revoke();
++    await x.row
++      .getByRole('button', { name: 'Send Other view verified auth', exact: true })
++      .click();
++    await state(x.row, 'auth');
++    const before = await global(p).innerText();
++    const q = await c.newPage();
++    q.setDefaultTimeout(14000);
++    await q.goto(origin);
++    await q.getByLabel('Username', { exact: true }).fill('Holmes');
++    await q.getByLabel('Password', { exact: true }).fill('community-demo-2026');
++    await q.getByRole('button', { name: 'Sign in', exact: true }).click();
++    await q
++      .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++      .waitFor();
++    await state(x.row, 'queued');
++    await p.getByRole('button', { name: 'Check server session', exact: true }).click();
++    await p
++      .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++      .waitFor();
++    await sleep(100);
++    assert.notEqual(await global(p).innerText(), before);
++    assert.match(await global(p).innerText(), /Original server account verified/);
++    results.verifiedOriginalOwnerEntryResolvesSameRowAuthHint = {
++      before,
++      after: await global(p).innerText(),
++      workspace: await p
++        .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++        .innerText(),
++      rowStatus: (await rows(p)).find((r) => r.id === x.id).status,
++      paused: !(await p
++        .getByLabel('Automatic sync while this app is open', { exact: true })
++        .isChecked())
++    };
++    await p.screenshot({
++      path: out + '/revision3-row-auth-after-verified-entry-390.png',
++      fullPage: true
++    });
++    await c.close();
++  }
++
++  // A peer's committed failure must retain its auth code when replacing a previous lease-wait hint.
++  {
++    const { c, p } = await setup();
++    const x = await queue(p, 'Peer failed auth guidance');
++    let release,
++      posts = 0;
++    await p.route('**/api/submissions', async (route) => {
++      if (++posts === 1) await new Promise((r) => (release = r));
++      await route.continue();
++    });
++    await x.row
++      .getByRole('button', { name: 'Send Peer failed auth guidance', exact: true })
++      .click();
++    await wait(() => release);
++    const q = await c.newPage();
++    q.setDefaultTimeout(14000);
++    await q.goto(origin);
++    await q
++      .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++      .waitFor();
++    const qr = q.locator(`[data-outbox-id="${x.id}"]`);
++    await qr
++      .getByRole('button', { name: 'Send Peer failed auth guidance', exact: true })
++      .click();
++    await global(q).filter({ hasText: 'Another view is sending' }).waitFor();
++    revoke();
++    release();
++    await state(x.row, 'auth');
++    await global(q).filter({ hasText: 'Sign in before accessing' }).waitFor();
++    const before = await global(q).innerText();
++    await p.getByLabel('Username', { exact: true }).fill('Holmes');
++    await p.getByLabel('Password', { exact: true }).fill('community-demo-2026');
++    await p.getByRole('button', { name: 'Sign in', exact: true }).click();
++    await p
++      .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++      .waitFor();
++    await state(qr, 'queued');
++    await q.getByRole('button', { name: 'Check server session', exact: true }).click();
++    await q
++      .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++      .waitFor();
++    await sleep(150);
++    assert.notEqual(await global(q).innerText(), before);
++    assert.match(await global(q).innerText(), /Original server account verified/);
++    assert.equal((await rows(q)).find((r) => r.id === x.id).status, 'queued');
++    assert.equal(
++      await q
++        .getByLabel('Automatic sync while this app is open', { exact: true })
++        .isChecked(),
++      false
++    );
++    results.peerAuthCodeRecovery = {
++      before,
++      after: await global(q).innerText(),
++      rowStatus: (await rows(q)).find((r) => r.id === x.id).status,
++      paused: !(await q
++        .getByLabel('Automatic sync while this app is open', { exact: true })
++        .isChecked())
++    };
++    await q.screenshot({
++      path: out + '/revision3-peer-auth-guidance-390.png',
++      fullPage: true
++    });
++    await c.close();
++  }
++  // Resolving an auth snapshot must not erase another blocked snapshot's validation warning.
++  {
++    const { c, p } = await setup();
++    const a = await queue(p, 'Recovery owner A'),
++      b = await queue(p, 'Unrelated validation B');
++    revoke();
++    await a.row
++      .getByRole('button', { name: 'Send Recovery owner A', exact: true })
++      .click();
++    await state(a.row, 'auth');
++    await p.evaluate(async () => {
++      const d = await (await fetch('/api/session')).json();
++      const r = await fetch('/api/login', {
++        method: 'POST',
++        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': d.csrfToken },
++        body: JSON.stringify({ username: 'Holmes', password: 'community-demo-2026' })
++      });
++      if (!r.ok) throw Error('Independent original cookie login failed');
++    });
++    await p.route('**/api/submissions', (r) =>
++      r.fulfill({
++        status: 422,
++        contentType: 'application/json',
++        body: JSON.stringify({
++          error: {
++            code: 'validation',
++            message: 'Independent other-row validation must remain'
++          }
++        })
++      })
++    );
++    await b.row
++      .getByRole('button', { name: 'Send Unrelated validation B', exact: true })
++      .click();
++    await state(b.row, 'blocked');
++    const before = await global(p).innerText();
++    await p.getByRole('button', { name: 'Check server session', exact: true }).click();
++    await state(a.row, 'queued');
++    assert.equal(await global(p).innerText(), before);
++    assert.equal((await rows(p)).find((r) => r.id === b.id).status, 'blocked');
++    results.otherRowValidationWarningPreserved = true;
++    await c.close();
++  }
++  fs.writeFileSync(out + '/results.json', JSON.stringify(results, null, 2) + '\n');
++  console.log(JSON.stringify(results, null, 2));
++} finally {
++  await browser?.close();
++  await new Promise((r) => server.close(r));
++  app.locals.close();
++  fs.rmSync(temp, { recursive: true, force: true });
++}
+diff --git a/tests/session-recovery-browser.cjs b/tests/session-recovery-browser.cjs
+new file mode 100644
+index 0000000..501ff7c
+--- /dev/null
++++ b/tests/session-recovery-browser.cjs
+@@ -0,0 +1,455 @@
++const { chromium } = require('playwright'),
++  assert = require('node:assert/strict'),
++  fs = require('node:fs'),
++  path = require('node:path'),
++  os = require('node:os');
++const root = path.resolve(__dirname, '..'),
++  results = [],
++  delay = (ms) => new Promise((r) => setTimeout(r, ms));
++async function state(p) {
++  return p.evaluate(
++    () =>
++      new Promise((resolve, reject) => {
++        const q = indexedDB.open('fieldnotes-kit-v1', 2);
++        q.onerror = () => reject(q.error);
++        q.onsuccess = () => {
++          const db = q.result,
++            tx = db.transaction('records'),
++            r = tx.objectStore('records').getAll();
++          tx.oncomplete = () => {
++            db.close();
++            resolve(
++              r.result.map((x) => ({
++                ...x,
++                photos: x.photos?.map((p) => ({
++                  id: p.id,
++                  name: p.name,
++                  size: p.bytes.byteLength
++                }))
++              }))
++            );
++          };
++          tx.onerror = () => reject(tx.error);
++        };
++      })
++  );
++}
++async function status(row, value, attempts) {
++  for (let i = 0; i < 400; i++) {
++    const s = await row.locator('[data-delivery-status]').innerText();
++    if (
++      s.startsWith(value + ' ·') &&
++      (attempts == null || s.includes('· ' + attempts + ' attempts'))
++    )
++      return;
++    await delay(50);
++  }
++  throw Error('Missing ' + value + ': ' + (await row.innerText()));
++}
++async function login(p) {
++  await p.getByLabel('Username', { exact: true }).fill('Holmes');
++  await p.getByLabel('Password', { exact: true }).fill('community-demo-2026');
++  await p.getByRole('button', { name: 'Sign in', exact: true }).click();
++  await p
++    .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++    .waitFor();
++  await p.getByLabel('Title', { exact: true }).waitFor();
++}
++async function pause(p, value) {
++  const c = p.getByLabel('Automatic sync while this app is open', { exact: true });
++  if ((await c.isChecked()) !== !value) {
++    await c.setChecked(!value);
++    await p
++      .locator('[data-sync-preference]')
++      .filter({ hasText: 'saved on this device' })
++      .waitFor();
++  }
++}
++async function newDraft(p) {
++  await p.getByRole('button', { name: 'New draft', exact: true }).click();
++  for (let i = 0; i < 100; i++) {
++    if ((await p.getByLabel('Title', { exact: true }).inputValue()) === '') return;
++    await delay(20);
++  }
++  throw Error('New draft did not open');
++}
++async function queue(p, title, photo = false) {
++  await p.getByLabel('Title', { exact: true }).fill(title);
++  await p
++    .getByLabel('Notes', { exact: true })
++    .fill('Original frozen notes for ' + title);
++  await p.getByLabel('Location', { exact: true }).selectOption('hall');
++  await p.getByLabel('Room', { exact: true }).selectOption('Kitchen');
++  await p.getByLabel('Category', { exact: true }).selectOption('Lighting');
++  if (photo) {
++    await p
++      .getByLabel('Add photos', { exact: true })
++      .setInputFiles(path.join(root, 'tests/fixtures/entrance-light.png'));
++    await p.locator('.photo img').waitFor();
++  }
++  await p
++    .getByRole('button', { name: 'Queue immutable snapshot', exact: true })
++    .click();
++  const row = p.locator('[data-outbox-id]').filter({ hasText: title });
++  await row.waitFor();
++  return { row, id: await row.getAttribute('data-outbox-id') };
++}
++async function save(p) {
++  await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++  await p.locator('.save-state').filter({ hasText: 'Saved on this device' }).waitFor();
++}
++(async () => {
++  const { createApp } = await import('../apps/node-api/src/app.mjs');
++  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'session-recovery-'));
++  let app,
++    server,
++    origin,
++    browser,
++    fixtureNumber = 0;
++  const expire = () =>
++    app.locals.db.exec("UPDATE sessions SET data=json_set(data,'$.accessUntil',0)");
++  const revoke = () => app.locals.db.exec('DELETE FROM sessions');
++  const count = (id) =>
++    app.locals.db
++      .prepare('SELECT COUNT(*) AS n FROM reports WHERE operation_id=?')
++      .get(id).n;
++  const assertOriginalPhoto = () =>
++    assert.deepEqual(
++      Buffer.from(
++        app.locals.db
++          .prepare('SELECT bytes FROM attachments ORDER BY rowid DESC LIMIT 1')
++          .get().bytes
++      ),
++      fs.readFileSync(path.join(root, 'tests/fixtures/entrance-light.png'))
++    );
++  async function setup(width) {
++    if (server) {
++      await new Promise((r) => server.close(r));
++      app.locals.close();
++    }
++    app = createApp({
++      demo: true,
++      database: path.join(temp, 'fixture-' + ++fixtureNumber + '.sqlite3'),
++      staticRoot: path.join(root, 'apps/react-web/dist')
++    });
++    server = app.listen(0, '127.0.0.1');
++    await new Promise((r) => server.once('listening', r));
++    origin = 'http://127.0.0.1:' + server.address().port;
++    const c = await browser.newContext({ viewport: { width, height: 900 } }),
++      p = await c.newPage();
++    p.setDefaultTimeout(15000);
++    await p.goto(origin);
++    await login(p);
++    await p
++      .getByText('Ready for offline reopening on this device.', { exact: true })
++      .waitFor();
++    await p
++      .getByRole('button', { name: 'Download reference lists', exact: true })
++      .click();
++    await p
++      .locator('[data-reference-status]')
++      .filter({ hasText: 'Reference lists committed' })
++      .waitFor();
++    return { c, p };
++  }
++  try {
++    browser = await chromium.launch({ channel: 'chrome', headless: true });
++    fs.mkdirSync(path.join(root, '.local/session-proof'), { recursive: true });
++    for (const width of [390, 1440]) {
++      {
++        const { c, p } = await setup(width);
++        let renews = 0;
++        p.on('request', (r) => {
++          if (r.url().endsWith('/api/renew')) renews++;
++        });
++        expire();
++        const x = await queue(p, 'Expired short access original', true);
++        await status(x.row, 'sent');
++        assert.equal(count(x.id), 1);
++        assert.equal(renews, 1);
++        assertOriginalPhoto();
++        assert.match(
++          await p.locator('[data-session-recovery]').innerText(),
++          /Server access renewed/
++        );
++        results.push({
++          width,
++          expiredServerAccessAutomaticallyRenewsSameAccountAndOriginalPhotoOperation: true
++        });
++        await c.close();
++      }
++      {
++        const { c, p } = await setup(width);
++        await pause(p, true);
++        const x = await queue(p, 'Concurrent renewal original', true);
++        expire();
++        let requests = 0,
++          release;
++        await p.route('**/api/renew', async (route) => {
++          requests++;
++          await new Promise((r) => (release = r));
++          await route.continue();
++        });
++        await x.row
++          .getByRole('button', {
++            name: 'Send Concurrent renewal original',
++            exact: true
++          })
++          .click();
++        for (let i = 0; i < 200 && !release; i++) await delay(20);
++        assert(release);
++        await p
++          .getByRole('button', { name: 'Refresh reference lists', exact: true })
++          .click();
++        await delay(300);
++        assert.equal(requests, 1);
++        release();
++        await status(x.row, 'sent');
++        await p
++          .locator('[data-reference-status]')
++          .filter({ hasText: 'Reference lists committed' })
++          .waitFor();
++        assert.equal(requests, 1);
++        assert.equal(count(x.id), 1);
++        assertOriginalPhoto();
++        results.push({
++          width,
++          concurrentProtectedReadAndSendShareOneInProcessRenewal: true
++        });
++        await c.close();
++      }
++      {
++        const { c, p } = await setup(width);
++        revoke();
++        const x = await queue(p, 'Revoked session saved original', true);
++        await status(x.row, 'auth');
++        const saved = (await state(p)).find((r) => r.id === x.id);
++        await p
++          .getByLabel('Title', { exact: true })
++          .fill('Separate dirty relogin draft');
++        await p
++          .getByLabel('Notes', { exact: true })
++          .fill('Keep my different notes while I sign in again.');
++        await p.getByLabel('Username', { exact: true }).fill('Holmes');
++        await p.getByLabel('Password', { exact: true }).fill('wrong-password');
++        await p.getByRole('button', { name: 'Sign in', exact: true }).click();
++        await p
++          .getByText('Check your username and password.', { exact: true })
++          .waitFor();
++        let current = (await state(p)).find((r) => r.id === x.id);
++        assert.equal(current.status, 'auth');
++        assert.equal(current.operationId, saved.operationId);
++        assert.deepEqual(current.photos, saved.photos);
++        assert.equal(count(x.id), 0);
++        assert.equal(
++          await p.getByLabel('Notes', { exact: true }).inputValue(),
++          'Keep my different notes while I sign in again.'
++        );
++        await login(p);
++        await status(x.row, 'sent');
++        assert.equal(count(x.id), 1);
++        assertOriginalPhoto();
++        assert.equal(
++          await p.getByLabel('Notes', { exact: true }).inputValue(),
++          'Keep my different notes while I sign in again.'
++        );
++        results.push({
++          width,
++          wrongLoginRetainsOriginalQueueAndSuccessfulOriginalLoginAutomaticallyResumesWithoutSend: true,
++          separateDraftNotesRetained: true
++        });
++        await c.close();
++      }
++      {
++        const { c, p } = await setup(width);
++        await pause(p, true);
++        const x = await queue(p, 'Paused expired session original');
++        revoke();
++        await x.row
++          .getByRole('button', {
++            name: 'Send Paused expired session original',
++            exact: true
++          })
++          .click();
++        await status(x.row, 'auth');
++        await login(p);
++        await delay(1300);
++        await status(x.row, 'queued', 1);
++        assert.equal(count(x.id), 0);
++        assert.equal(
++          await p
++            .getByLabel('Automatic sync while this app is open', { exact: true })
++            .isChecked(),
++          false
++        );
++        await p.getByRole('button', { name: 'Sync all unsynced', exact: true }).click();
++        await status(x.row, 'sent');
++        assert.equal(count(x.id), 1);
++        results.push({
++          width,
++          originalReloginRequeuesAuthRowButHonorsPersistedPauseUntilManualAll: true
++        });
++        await c.close();
++      }
++      {
++        const { c, p } = await setup(width);
++        await pause(p, true);
++        const x = await queue(p, 'Wrong cookie owner original', true);
++        revoke();
++        await x.row
++          .getByRole('button', {
++            name: 'Send Wrong cookie owner original',
++            exact: true
++          })
++          .click();
++        await status(x.row, 'auth');
++        await p.evaluate(async () => {
++          const data = await (await fetch('/api/session')).json();
++          const r = await fetch('/api/login', {
++            method: 'POST',
++            headers: {
++              'Content-Type': 'application/json',
++              'X-CSRF-Token': data.csrfToken
++            },
++            body: JSON.stringify({
++              username: 'Watson',
++              password: 'community-demo-2026'
++            })
++          });
++          if (!r.ok) throw Error('Different-account fixture sign-in failed');
++        });
++        expire();
++        await p
++          .getByRole('button', { name: 'Check server session', exact: true })
++          .click();
++        await p
++          .locator('[data-session-recovery]')
++          .filter({ hasText: 'The server account changed.' })
++          .waitFor();
++        assert.equal(count(x.id), 0);
++        let row = (await state(p)).find((r) => r.id === x.id);
++        assert.equal(row.status, 'auth');
++        assert.equal(row.ownerId, '1');
++        await login(p);
++        await status(x.row, 'queued');
++        await x.row
++          .getByRole('button', {
++            name: 'Send Wrong cookie owner original',
++            exact: true
++          })
++          .click();
++        await status(x.row, 'sent');
++        assertOriginalPhoto();
++        results.push({
++          width,
++          renewedDifferentCookieIdentityCannotAdoptOrUploadOriginalAccountWork: true
++        });
++        await c.close();
++      }
++      {
++        const { c, p } = await setup(width);
++        expire();
++        let renews = 0;
++        await p.route('**/api/renew', async (route) => {
++          renews++;
++          await route.fulfill({
++            status: 503,
++            headers: { 'Retry-After': '8' },
++            contentType: 'application/json',
++            body: JSON.stringify({
++              error: {
++                code: 'temporary',
++                message: 'Actual isolated renewal service unavailable.'
++              }
++            })
++          });
++        });
++        const x = await queue(p, 'Renewal service wait original', true);
++        await status(x.row, 'queued', 1);
++        const row = (await state(p)).find((r) => r.id === x.id);
++        assert.equal(row.error.status, 503);
++        assert(row.retryNotBefore > Date.now() + 6000);
++        await delay(1200);
++        assert.equal(renews, 1);
++        assert.equal(count(x.id), 0);
++        await p.unroute('**/api/renew');
++        await status(x.row, 'sent');
++        assert.equal(count(x.id), 1);
++        assertOriginalPhoto();
++        results.push({
++          width,
++          renewal503WaitPersistsAndAutomaticRecoveryKeepsOriginalSnapshot: true
++        });
++        await c.close();
++      }
++      {
++        const { c, p } = await setup(width);
++        revoke();
++        const x = await queue(p, 'Login quota original', true);
++        await status(x.row, 'auth');
++        await p
++          .getByLabel('Notes', { exact: true })
++          .fill('Keep this unsaved note when saving before login fails.');
++        let loginPosts = 0;
++        p.on('request', (r) => {
++          if (r.url().endsWith('/api/login')) loginPosts++;
++        });
++        await p.evaluate(() => {
++          const original = IDBObjectStore.prototype.put;
++          IDBObjectStore.prototype.put = function (v, ...args) {
++            if (this.name === 'records' && v?.kind === 'draft')
++              throw new DOMException(
++                'Actual isolated draft quota',
++                'QuotaExceededError'
++              );
++            return original.call(this, v, ...args);
++          };
++        });
++        await p.getByLabel('Username', { exact: true }).fill('Holmes');
++        await p.getByLabel('Password', { exact: true }).fill('community-demo-2026');
++        await p.getByRole('button', { name: 'Sign in', exact: true }).click();
++        await p.locator('.save-state').filter({ hasText: 'Save failed' }).waitFor();
++        assert.equal(loginPosts, 0);
++        assert.equal(count(x.id), 0);
++        assert.equal((await state(p)).find((r) => r.id === x.id).status, 'auth');
++        assert.equal(
++          await p.getByLabel('Notes', { exact: true }).inputValue(),
++          'Keep this unsaved note when saving before login fails.'
++        );
++        assert(
++          await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)
++        );
++        await p.screenshot({
++          path: path.join(root, `.local/session-proof/recovery-${width}.png`)
++        });
++        results.push({
++          width,
++          failedDirtySavePreventsLoginWithoutDiscardingDraftOrOriginalQueue: true,
++          noHorizontalOverflow: true
++        });
++        await c.close();
++      }
++    }
++    fs.writeFileSync(
++      path.join(root, '.local/session-proof/results.json'),
++      JSON.stringify(
++        {
++          scope:
++            'Actual built React/Node Chrome390/1440, server-side expiry/deletion and explicit isolated renewal/dirty-storage fixtures. No physical-device/public-host certification.',
++          results
++        },
++        null,
++        2
++      ) + '\n'
++    );
++    console.log(JSON.stringify(results, null, 2));
++  } finally {
++    await browser?.close();
++    await new Promise((r) => server.close(r));
++    app.locals.close();
++    fs.rmSync(temp, { recursive: true, force: true });
++  }
++})().catch((e) => {
++  console.error(e);
++  process.exit(1);
++});
+diff --git a/tests/session-security-browser.mjs b/tests/session-security-browser.mjs
+new file mode 100644
+index 0000000..febeb6d
+--- /dev/null
++++ b/tests/session-security-browser.mjs
+@@ -0,0 +1,379 @@
++import fs from 'node:fs';
++import path from 'node:path';
++import os from 'node:os';
++import assert from 'node:assert/strict';
++import { createRequire } from 'node:module';
++import { pathToFileURL, fileURLToPath } from 'node:url';
++import { createHash } from 'node:crypto';
++// Regression probes originally authored by the independent Part09 reviewer.
++const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
++  out = path.join(root, '.local/session-security-proof'),
++  require = createRequire(root + '/package.json'),
++  { chromium } = require('playwright'),
++  { createApp } = await import(pathToFileURL(root + '/apps/node-api/src/app.mjs'));
++fs.mkdirSync(out, { recursive: true });
++const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'independent-session-')),
++  dist = temp + '/dist';
++fs.cpSync(root + '/apps/react-web/dist', dist, { recursive: true });
++let browser;
++const results = {},
++  app = createApp({ demo: true, database: temp + '/proof.sqlite3', staticRoot: dist }),
++  server = app.listen(0, '127.0.0.1');
++await new Promise((r) => server.once('listening', r));
++const origin = 'http://127.0.0.1:' + server.address().port,
++  sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
++  expire = () =>
++    app.locals.db.exec("UPDATE sessions SET data=json_set(data,'$.accessUntil',0)"),
++  revoke = () => app.locals.db.exec('DELETE FROM sessions'),
++  hash = (b) => createHash('sha256').update(b).digest('hex');
++const count = (id) =>
++  app.locals.db
++    .prepare('SELECT COUNT(*) AS n FROM reports WHERE operation_id=?')
++    .get(id).n;
++const rows = (p) =>
++  p.evaluate(
++    () =>
++      new Promise((resolve, reject) => {
++        const q = indexedDB.open('fieldnotes-kit-v1', 2);
++        q.onsuccess = () => {
++          const db = q.result,
++            r = db.transaction('records').objectStore('records').getAll();
++          r.onsuccess = () => {
++            resolve(
++              r.result.map((x) => ({
++                ...x,
++                photos: x.photos?.map((y) => ({ ...y, bytes: y.bytes.byteLength }))
++              }))
++            );
++            db.close();
++          };
++          r.onerror = () => reject(r.error);
++        };
++      })
++  );
++async function setup() {
++  const c = await browser.newContext({ viewport: { width: 390, height: 900 } }),
++    p = await c.newPage();
++  p.setDefaultTimeout(14000);
++  await p.goto(origin);
++  await p.getByLabel('Username', { exact: true }).fill('Holmes');
++  await p.getByLabel('Password', { exact: true }).fill('community-demo-2026');
++  await p.getByRole('button', { name: 'Sign in', exact: true }).click();
++  await p
++    .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++    .waitFor();
++  await p
++    .getByRole('button', { name: 'Download reference lists', exact: true })
++    .click();
++  await p
++    .locator('[data-reference-status]')
++    .filter({ hasText: 'Reference lists committed' })
++    .waitFor();
++  await p
++    .getByLabel('Automatic sync while this app is open', { exact: true })
++    .uncheck();
++  await p
++    .locator('[data-sync-preference]')
++    .filter({ hasText: 'saved on this device' })
++    .waitFor();
++  return { c, p };
++}
++async function queue(p, title) {
++  await p.getByLabel('Title', { exact: true }).fill(title);
++  await p.getByLabel('Notes', { exact: true }).fill('Original ' + title);
++  await p.getByLabel('Location', { exact: true }).selectOption('hall');
++  await p.getByLabel('Room', { exact: true }).selectOption('Kitchen');
++  await p.getByLabel('Category', { exact: true }).selectOption('Lighting');
++  await p
++    .getByLabel('Add photos', { exact: true })
++    .setInputFiles(root + '/tests/fixtures/entrance-light.png');
++  await p.locator('.photo img').waitFor();
++  await p
++    .getByRole('button', { name: 'Queue immutable snapshot', exact: true })
++    .click();
++  const row = p.locator('[data-outbox-id]').filter({ hasText: title });
++  await row.waitFor();
++  return { id: await row.getAttribute('data-outbox-id'), row };
++}
++async function state(row, s) {
++  await row
++    .locator('[data-delivery-status]')
++    .filter({ hasText: s + ' ·' })
++    .waitFor();
++}
++const wait = async (fn) => {
++  for (let i = 0; i < 500; i++) {
++    if (await fn()) return;
++    await sleep(20);
++  }
++  throw Error('Independent gate did not arrive');
++};
++const global = (p) => p.locator('form.panel > div[role=status]');
++try {
++  browser = await chromium.launch({ channel: 'chrome', headless: true });
++  // One renewal and one replay only even if a protected endpoint keeps rejecting short access.
++  {
++    const { c, p } = await setup();
++    const x = await queue(p, 'Bounded replay original');
++    expire();
++    let renew = 0,
++      reads = 0;
++    await p.route('**/api/renew', (r) => {
++      renew++;
++      return r.continue();
++    });
++    await p.route('**/api/lookups', (r) => {
++      reads++;
++      return r.fulfill({
++        status: 401,
++        contentType: 'application/json',
++        body: JSON.stringify({
++          error: {
++            code: 'access_expired',
++            message: 'Independent repeated access expiry'
++          }
++        })
++      });
++    });
++    await p
++      .getByRole('button', { name: 'Refresh reference lists', exact: true })
++      .click();
++    await p
++      .locator('[data-reference-status]')
++      .filter({ hasText: 'Refresh failed' })
++      .waitFor();
++    await sleep(300);
++    assert.equal(renew, 1);
++    assert.equal(reads, 2);
++    assert.equal(count(x.id), 0);
++    results.oneRenewalOneReplayBound = {
++      renewals: renew,
++      protectedReads: reads,
++      originalAttempts: (await rows(p)).find((r) => r.id === x.id).attempts
++    };
++    await c.close();
++  }
++  // Renewal CSRF denial does not recurse; an explicit subsequent verified check recovers.
++  {
++    const { c, p } = await setup();
++    const x = await queue(p, 'CSRF bounded renewal');
++    expire();
++    let renew = 0;
++    await p.route('**/api/renew', (r) => {
++      renew++;
++      return r.fulfill({
++        status: 403,
++        contentType: 'application/json',
++        body: JSON.stringify({
++          error: { code: 'csrf', message: 'Independent renewal CSRF denial' }
++        })
++      });
++    });
++    await p
++      .getByRole('button', { name: 'Refresh reference lists', exact: true })
++      .click();
++    await p
++      .locator('[data-session-recovery]')
++      .filter({ hasText: 'Access could not renew' })
++      .waitFor();
++    await sleep(300);
++    assert.equal(renew, 1);
++    assert.equal((await rows(p)).find((r) => r.id === x.id).attempts, 0);
++    await p.unroute('**/api/renew');
++    await p.getByRole('button', { name: 'Check server session', exact: true }).click();
++    await p
++      .locator('[data-session-recovery]')
++      .filter({ hasText: 'Server access renewed' })
++      .waitFor();
++    assert.equal(count(x.id), 0);
++    results.renewalCsrfDenialIsBoundedAndExplicitRecoveryWorks = true;
++    await c.close();
++  }
++  // Real full-session deletion requires login. A later same-owner renewed entry can resume Auth while preserving Pause and failed dirty save.
++  {
++    const { c, p } = await setup();
++    const x = await queue(p, 'Dirty paused renewed owner'),
++      before = (await rows(p)).find((r) => r.id === x.id);
++    let renews = 0;
++    p.on('request', (r) => {
++      if (r.url().endsWith('/api/renew')) renews++;
++    });
++    revoke();
++    await x.row
++      .getByRole('button', { name: 'Send Dirty paused renewed owner', exact: true })
++      .click();
++    await state(x.row, 'auth');
++    assert.equal(renews, 0);
++    await p
++      .getByLabel('Notes', { exact: true })
++      .fill('Keep dirty quota text across verified renewed entry.');
++    await p.evaluate(() => {
++      const old = IDBObjectStore.prototype.put;
++      IDBObjectStore.prototype.put = function (v, ...args) {
++        if (this.name === 'records' && v?.kind === 'draft')
++          throw new DOMException('Independent draft quota', 'QuotaExceededError');
++        return old.call(this, v, ...args);
++      };
++    });
++    await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++    await p.locator('.save-state').filter({ hasText: 'Save failed' }).waitFor();
++    const warning = await global(p).innerText();
++    await p.evaluate(async () => {
++      const d = await (await fetch('/api/session')).json(),
++        r = await fetch('/api/login', {
++          method: 'POST',
++          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': d.csrfToken },
++          body: JSON.stringify({ username: 'Holmes', password: 'community-demo-2026' })
++        });
++      if (!r.ok) throw Error('Independent same-owner cookie login failed');
++    });
++    expire();
++    await p.getByRole('button', { name: 'Check server session', exact: true }).click();
++    await state(x.row, 'queued');
++    await p
++      .locator('[data-session-recovery]')
++      .filter({ hasText: 'Server access renewed' })
++      .waitFor();
++    assert.equal(renews, 1);
++    assert.equal(
++      await p
++        .getByLabel('Automatic sync while this app is open', { exact: true })
++        .isChecked(),
++      false
++    );
++    assert.equal(await global(p).innerText(), warning);
++    assert.equal(
++      await p.getByLabel('Notes', { exact: true }).inputValue(),
++      'Keep dirty quota text across verified renewed entry.'
++    );
++    const after = (await rows(p)).find((r) => r.id === x.id);
++    for (const key of ['ownerId', 'operationId', 'form', 'photos'])
++      assert.deepEqual(after[key], before[key]);
++    assert.equal(count(x.id), 0);
++    await x.row
++      .getByRole('button', { name: 'Send Dirty paused renewed owner', exact: true })
++      .click();
++    await state(x.row, 'sent');
++    assert.equal(count(x.id), 1);
++    const report = app.locals.db
++        .prepare('SELECT id,form FROM reports WHERE operation_id=?')
++        .get(x.id),
++      bytes = app.locals.db
++        .prepare('SELECT bytes FROM attachments WHERE report_id=?')
++        .get(report.id).bytes;
++    assert.equal(
++      hash(bytes),
++      hash(fs.readFileSync(root + '/tests/fixtures/entrance-light.png'))
++    );
++    assert.equal(JSON.parse(report.form).notes, before.form.notes);
++    assert.equal(await global(p).innerText(), warning);
++    await p.screenshot({
++      path: out + '/revision3-dirty-paused-recovery-390.png',
++      fullPage: true
++    });
++    results.fullRevocationThenVerifiedOwnerRenewalPreservesPausedQueueDirtyFailureAndOriginalReceipt =
++      {
++        renewals: renews,
++        receipt: String(report.id),
++        photoSHA256: hash(bytes),
++        originalPayloadPreserved: true,
++        dirtyWarningPreserved: true
++      };
++    await c.close();
++  }
++  // Separate views have separate promises; real concurrent renewals must safely retain two original operations.
++  {
++    const { c, p } = await setup();
++    const a = await queue(p, 'Concurrent view first'),
++      b = await queue(p, 'Concurrent view second'),
++      q = await c.newPage();
++    q.setDefaultTimeout(14000);
++    await q.goto(origin);
++    await q
++      .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++      .waitFor();
++    expire();
++    let total = 0;
++    const gates = [];
++    for (const page of [p, q])
++      await page.route('**/api/renew', async (route) => {
++        total++;
++        await new Promise((r) => gates.push(r));
++        await route.continue();
++      });
++    await p
++      .locator(`[data-outbox-id="${a.id}"]`)
++      .getByRole('button', { name: 'Send Concurrent view first', exact: true })
++      .click();
++    await q
++      .locator(`[data-outbox-id="${b.id}"]`)
++      .getByRole('button', { name: 'Send Concurrent view second', exact: true })
++      .click();
++    await wait(() => gates.length === 2);
++    gates.forEach((r) => r());
++    await state(a.row, 'sent');
++    await state(b.row, 'sent');
++    assert.equal(total, 2);
++    assert.equal(count(a.id), 1);
++    assert.equal(count(b.id), 1);
++    results.concurrentViewsRenewSafelyWithoutDuplicateReports = {
++      renewals: total,
++      originalReports: 2
++    };
++    await c.close();
++  }
++  // A different view signs out while sendOne waits to renew. Releasing renewal cannot unlock or upload the locked workspace.
++  {
++    const { c, p } = await setup();
++    const x = await queue(p, 'Locked during renewal'),
++      before = (await rows(p)).find((r) => r.id === x.id);
++    expire();
++    let release;
++    await p.route('**/api/renew', async (route) => {
++      await new Promise((r) => (release = r));
++      await route.continue();
++    });
++    await x.row
++      .getByRole('button', { name: 'Send Locked during renewal', exact: true })
++      .click();
++    await wait(() => release);
++    const q = await c.newPage();
++    q.setDefaultTimeout(14000);
++    await q.goto(origin);
++    await q
++      .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++      .waitFor();
++    await q.getByRole('button', { name: 'Sign out and lock', exact: true }).click();
++    await q.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
++    release();
++    await p.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
++    await sleep(350);
++    const data = await rows(p),
++      owner = data.find((r) => r.id === 'device-owner'),
++      row = data.find((r) => r.id === x.id);
++    assert(owner.locked);
++    for (const key of ['ownerId', 'operationId', 'form', 'photos'])
++      assert.deepEqual(row[key], before[key]);
++    assert.equal(count(x.id), 0);
++    assert.equal(await p.locator('[data-outbox-id]').count(), 0);
++    const protectedStatus = await q.evaluate(async () => {
++      const r = await fetch('/api/lookups');
++      return r.status;
++    });
++    assert.equal(protectedStatus, 401);
++    results.logoutDuringRenewalCannotUnlockOrUpload = {
++      ownerLocked: true,
++      protectedStatus,
++      originalPayloadPreserved: true,
++      serverReports: 0
++    };
++    await c.close();
++  }
++  fs.writeFileSync(out + '/results.json', JSON.stringify(results, null, 2) + '\n');
++  console.log(JSON.stringify(results, null, 2));
++} finally {
++  await browser?.close();
++  await new Promise((r) => server.close(r));
++  app.locals.close();
++  fs.rmSync(temp, { recursive: true, force: true });
++}
+diff --git a/tests/shell-browser.cjs b/tests/shell-browser.cjs
+index 339c2b7..bb0d155 100644
+--- a/tests/shell-browser.cjs
++++ b/tests/shell-browser.cjs
+@@ -90,7 +90,7 @@ async function until(fn, label) {
+       await context.setOffline(true);
+       await page.reload();
+       await page
+-        .getByRole('heading', { name: 'Know what synced. Fix what did not.', exact: true })
++        .getByRole('heading', { name: 'Sign in again. Keep every saved form.', exact: true })
+         .waitFor();
+       await page
+         .getByText(
+@@ -203,7 +203,7 @@ async function until(fn, label) {
+     await context.setOffline(true);
+     await first.reload();
+     await first
+-      .getByRole('heading', { name: 'Know what synced. Fix what did not.', exact: true })
++      .getByRole('heading', { name: 'Sign in again. Keep every saved form.', exact: true })
+       .waitFor();
+     await context.setOffline(false);
+     await first.close();
+@@ -262,7 +262,7 @@ async function until(fn, label) {
+       await broken.setOffline(true);
+       await failedPage.reload();
+       await failedPage
+-        .getByRole('heading', { name: 'Know what synced. Fix what did not.', exact: true })
++        .getByRole('heading', { name: 'Sign in again. Keep every saved form.', exact: true })
+         .waitFor();
+       results.push({
+         restoredAssetRetryPreparesSuccessfully: true,

@@ -1,0 +1,923 @@
+{
+  "repository": "https://github.com/kode-kombat/offline-forms-pwa",
+  "stack": [
+    "Node.js/Express",
+    "React/Vite"
+  ],
+  "lessons": [
+    {
+      "part": 1,
+      "name": "auth",
+      "title": "Persistent login",
+      "slug": "pwa-persistent-login-node",
+      "start_tag": "node-react/01-auth-start-v0.1.0",
+      "end_tag": "node-react/01-auth-end-v0.1.1",
+      "start_commit": "016410321d3d04bd4413ff5714137ebc0563a551",
+      "end_commit": "c473079250b4ac31e17ef7466d84d5b826407c10",
+      "source_file_count": 18,
+      "start_branch": "node-react/01-auth-start",
+      "end_branch": "node-react/01-auth-end",
+      "steps": [
+        {
+          "number": 1,
+          "name": "04-packages",
+          "meaning": "Supplied complete file paste",
+          "ref": "steps/01-auth/01-04-packages",
+          "commit": "248f05e147b6b5019ed4756e6da8b68d3be97018",
+          "previous_commit": "016410321d3d04bd4413ff5714137ebc0563a551",
+          "patch": "01-04-packages.patch",
+          "files": [
+            "apps/node-api/package.json",
+            "apps/node-api/src/database.mjs",
+            "apps/node-api/src/server.mjs",
+            "package-lock.json",
+            "package.json"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 2,
+          "name": "05-session",
+          "meaning": "Meaningful typed blocks; complete file supplied for comparison",
+          "ref": "steps/01-auth/02-05-session",
+          "commit": "396b259829e43fc55cdd432398daf08bd9792c41",
+          "previous_commit": "248f05e147b6b5019ed4756e6da8b68d3be97018",
+          "patch": "02-05-session.patch",
+          "files": [
+            "apps/node-api/src/app.mjs"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 3,
+          "name": "06-login-protection",
+          "meaning": "Meaningful typed blocks; complete file supplied for comparison",
+          "ref": "steps/01-auth/03-06-login-protection",
+          "commit": "e12fe53aa47da71a5d161c55b8c382c3e13a4267",
+          "previous_commit": "396b259829e43fc55cdd432398daf08bd9792c41",
+          "patch": "03-06-login-protection.patch",
+          "files": [
+            "apps/node-api/src/app.mjs"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 4,
+          "name": "07a-react-markup",
+          "meaning": "Supplied complete file paste",
+          "ref": "steps/01-auth/04-07a-react-markup",
+          "commit": "0b232b1600b99b6b8fb15305e68404731c808a05",
+          "previous_commit": "e12fe53aa47da71a5d161c55b8c382c3e13a4267",
+          "patch": "04-07a-react-markup.patch",
+          "files": [
+            "apps/react-web/src/main.jsx",
+            "apps/react-web/src/style.css"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 5,
+          "name": "07b-restore",
+          "meaning": "Meaningful typed blocks; complete file supplied for comparison",
+          "ref": "steps/01-auth/05-07b-restore",
+          "commit": "bc6da9e04eedc298553442e0632152cfe2421fce",
+          "previous_commit": "0b232b1600b99b6b8fb15305e68404731c808a05",
+          "patch": "05-07b-restore.patch",
+          "files": [
+            "apps/react-web/src/main.jsx"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 6,
+          "name": "07c-submit",
+          "meaning": "Meaningful typed blocks; complete file supplied for comparison",
+          "ref": "steps/01-auth/06-07c-submit",
+          "commit": "d18ad58bb9f32d80bbfc3a691838af34ebbae6a7",
+          "previous_commit": "bc6da9e04eedc298553442e0632152cfe2421fce",
+          "patch": "06-07c-submit.patch",
+          "files": [
+            "apps/react-web/src/main.jsx"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 7,
+          "name": "07d-dev-proxy",
+          "meaning": "Real observed dev-mode origin mismatch, preserve frontend Host with explicit changeOrigin:false; protections remain enabled.",
+          "ref": "steps/01-auth/07-07d-dev-proxy",
+          "commit": "1cac90e5f0dcbdc6e55f59b60415b24b9c0c86dc",
+          "previous_commit": "d18ad58bb9f32d80bbfc3a691838af34ebbae6a7",
+          "patch": "07-07d-dev-proxy.patch",
+          "files": [
+            "apps/react-web/vite.config.js"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 8,
+          "name": "08-logout",
+          "meaning": "Meaningful typed blocks; complete file supplied for comparison",
+          "ref": "steps/01-auth/08-08-logout",
+          "commit": "24e0e83a671095508ec5baca5561090dae92de52",
+          "previous_commit": "1cac90e5f0dcbdc6e55f59b60415b24b9c0c86dc",
+          "patch": "08-08-logout.patch",
+          "files": [
+            "apps/node-api/src/app.mjs",
+            "apps/react-web/src/main.jsx"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 9,
+          "name": "10-tests-docs",
+          "meaning": "Supplied complete file paste",
+          "ref": "steps/01-auth/09-10-tests-docs",
+          "commit": "baba81d685c0db138cd05e8db5fc243f8163c909",
+          "previous_commit": "24e0e83a671095508ec5baca5561090dae92de52",
+          "patch": "09-10-tests-docs.patch",
+          "files": [
+            "README.md",
+            "apps/node-api/test/auth.test.mjs",
+            "apps/node-api/test/health.test.mjs",
+            "docs/IMPLEMENTATION.md"
+          ],
+          "unchanged": false
+        }
+      ]
+    },
+    {
+      "part": 2,
+      "name": "shell",
+      "title": "Reopen the app offline",
+      "slug": "pwa-offline-app-shell",
+      "start_tag": "node-react/02-shell-start-v0.1.0",
+      "end_tag": "node-react/02-shell-end-v0.1.3",
+      "start_commit": "c473079250b4ac31e17ef7466d84d5b826407c10",
+      "end_commit": "2bd6c739de4a18a5ce693dfd04917a1516f4de3e",
+      "source_file_count": 24,
+      "start_branch": "node-react/02-shell-start",
+      "end_branch": "node-react/02-shell-end",
+      "steps": [
+        {
+          "number": 1,
+          "name": "02-start",
+          "meaning": "Working complete login from Part01; no shell feature yet.",
+          "ref": "steps/02-shell/01-02-start",
+          "commit": "c473079250b4ac31e17ef7466d84d5b826407c10",
+          "previous_commit": "c473079250b4ac31e17ef7466d84d5b826407c10",
+          "patch": "01-02-start.patch",
+          "files": [],
+          "unchanged": true
+        },
+        {
+          "number": 2,
+          "name": "04-build-scaffold",
+          "meaning": "Provided build/install asset scaffold; worker has no handlers and is not yet registered.",
+          "ref": "steps/02-shell/02-04-build-scaffold",
+          "commit": "371b08bf162aae7057c8f0b54b09c3fcb4e9939b",
+          "previous_commit": "c473079250b4ac31e17ef7466d84d5b826407c10",
+          "patch": "02-04-build-scaffold.patch",
+          "files": [
+            "apps/react-web/index.html",
+            "apps/react-web/public/icon-192.png",
+            "apps/react-web/public/icon-512.png",
+            "apps/react-web/public/manifest.webmanifest",
+            "apps/react-web/vite.config.js"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 3,
+          "name": "05-worker-handlers",
+          "meaning": "Real install/activation/request handlers implemented; registration not yet added to UI.",
+          "ref": "steps/02-shell/03-05-worker-handlers",
+          "commit": "27cb3e9de678b57c4871152833cef9b31992cb0c",
+          "previous_commit": "371b08bf162aae7057c8f0b54b09c3fcb4e9939b",
+          "patch": "03-05-worker-handlers.patch",
+          "files": [
+            "apps/react-web/vite.config.js"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 4,
+          "name": "06-registration-exercise",
+          "meaning": "Readiness UI scaffold with explicit registration exercise; not a completed offline state.",
+          "ref": "steps/02-shell/04-06-registration-exercise",
+          "commit": "5450c587e12c394906a261b6cc012f886e65dfbb",
+          "previous_commit": "27cb3e9de678b57c4871152833cef9b31992cb0c",
+          "patch": "04-06-registration-exercise.patch",
+          "files": [
+            "apps/react-web/src/main.jsx",
+            "apps/react-web/src/offline-shell.jsx"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 5,
+          "name": "06-registration-complete",
+          "meaning": "Actual offline shell works with valid assets; inherited broad static fallback remains a named failure exercise.",
+          "ref": "steps/02-shell/05-06-registration-complete",
+          "commit": "25439655428f57013a1a64e8d839f0ecabb9743c",
+          "previous_commit": "5450c587e12c394906a261b6cc012f886e65dfbb",
+          "patch": "05-06-registration-complete.patch",
+          "files": [
+            "apps/react-web/src/main.jsx",
+            "apps/react-web/src/offline-shell.jsx"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 6,
+          "name": "07-static-resource-guard",
+          "meaning": "Missing install files404; valid explicit HTML navigation still gets shell. Seven real API tests.",
+          "ref": "steps/02-shell/06-07-static-resource-guard",
+          "commit": "607cb5786daf90be63049a6bd25ae299e0190479",
+          "previous_commit": "25439655428f57013a1a64e8d839f0ecabb9743c",
+          "patch": "06-07-static-resource-guard.patch",
+          "files": [
+            "apps/node-api/src/app.mjs",
+            "apps/node-api/test/static.test.mjs"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 7,
+          "name": "08-end",
+          "meaning": "Exact reviewed end, supplied browser tests and documentation.",
+          "ref": "steps/02-shell/07-08-end",
+          "commit": "ab044a525ad714230ae198e85e3227d7ad2f4e27",
+          "previous_commit": "607cb5786daf90be63049a6bd25ae299e0190479",
+          "patch": "07-08-end.patch",
+          "files": [
+            "README.md",
+            "apps/react-web/vite.config.js",
+            "docs/IMPLEMENTATION.md",
+            "package-lock.json",
+            "package.json",
+            "tests/shell-browser.cjs"
+          ],
+          "unchanged": false
+        }
+      ]
+    },
+    {
+      "part": 3,
+      "name": "drafts",
+      "title": "Save local form drafts",
+      "slug": "pwa-save-offline-form-drafts",
+      "start_tag": "node-react/03-drafts-start-v0.1.0",
+      "end_tag": "node-react/03-drafts-end-v0.1.3",
+      "start_commit": "95607433248c46bfdf3bb4816663ebe745790775",
+      "end_commit": "c6d7e44e107b59258cf2bc94fa9db9ac3d2e0483",
+      "source_file_count": 32,
+      "start_branch": "node-react/03-drafts-start",
+      "end_branch": "node-react/03-drafts-end",
+      "steps": [
+        {
+          "number": 1,
+          "name": "02-start",
+          "meaning": "Complete auth + public shell; no draft feature.",
+          "ref": "steps/03-drafts/01-02-start",
+          "commit": "95607433248c46bfdf3bb4816663ebe745790775",
+          "previous_commit": "95607433248c46bfdf3bb4816663ebe745790775",
+          "patch": "01-02-start.patch",
+          "files": [],
+          "unchanged": true
+        },
+        {
+          "number": 2,
+          "name": "03-provided-exercise",
+          "meaning": "Provided helpers; submit unconnected and save resolves too early. Deliberate unfinished exercise.",
+          "ref": "steps/03-drafts/02-03-provided-exercise",
+          "commit": "cfd23b42f3aa9e45e1a333296d174998317b3a83",
+          "previous_commit": "95607433248c46bfdf3bb4816663ebe745790775",
+          "patch": "02-03-provided-exercise.patch",
+          "files": [
+            "NAVIGATION-SAFETY.md",
+            "README.md",
+            "apps/react-web/package.json",
+            "apps/react-web/src/main.jsx",
+            "apps/react-web/src/style.css",
+            "docs/IMPLEMENTATION.md",
+            "package-lock.json",
+            "package.json",
+            "packages/offline-core/engine.js",
+            "packages/offline-core/identity.js",
+            "packages/offline-core/package.json",
+            "packages/offline-core/storage.js",
+            "tests/drafts-browser.cjs",
+            "tests/navigation-browser.cjs",
+            "tests/shell-browser.cjs",
+            "tests/storage-browser.cjs"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 3,
+          "name": "04-submit-request-success",
+          "meaning": "Real submit; deliberate request-success completion flaw.",
+          "ref": "steps/03-drafts/03-04-submit-request-success",
+          "commit": "a3019f3dcae77bd2380ac24d734c525f5a1491ae",
+          "previous_commit": "cfd23b42f3aa9e45e1a333296d174998317b3a83",
+          "patch": "03-04-submit-request-success.patch",
+          "files": [
+            "apps/react-web/src/main.jsx"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 4,
+          "name": "05-transaction-complete",
+          "meaning": "Transaction commit fixed; historical90514cd still retains obsolete session/save notices. Intermediate state, not final release.",
+          "ref": "steps/03-drafts/04-05-transaction-complete",
+          "commit": "92536e7d53babc32b33dc3bfb2e102e9c57f45c1",
+          "previous_commit": "a3019f3dcae77bd2380ac24d734c525f5a1491ae",
+          "patch": "04-05-transaction-complete.patch",
+          "files": [
+            "packages/offline-core/storage.js"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 5,
+          "name": "06-notice-exercise",
+          "meaning": "Updated supplied notice routing/tests; session/save success cleanup deliberately missing. Intermediate exercise.",
+          "ref": "steps/03-drafts/05-06-notice-exercise",
+          "commit": "24e97a0c0c63194b5e50cb22d0a2c21e3d0eeee7",
+          "previous_commit": "92536e7d53babc32b33dc3bfb2e102e9c57f45c1",
+          "patch": "05-06-notice-exercise.patch",
+          "files": [
+            "README.md",
+            "docs/IMPLEMENTATION.md",
+            "packages/offline-core/engine.js",
+            "tests/drafts-browser.cjs"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 6,
+          "name": "07-end",
+          "meaning": "Exact reviewed94a6a19 end, including scoped session/save/logout recovery and complete tests/docs.",
+          "ref": "steps/03-drafts/06-07-end",
+          "commit": "142a359b26b7e876c8d63a5da6fc1c1a6cf3c0d1",
+          "previous_commit": "24e97a0c0c63194b5e50cb22d0a2c21e3d0eeee7",
+          "patch": "06-07-end.patch",
+          "files": [
+            "README.md",
+            "packages/offline-core/engine.js"
+          ],
+          "unchanged": false
+        }
+      ]
+    },
+    {
+      "part": 4,
+      "name": "photos",
+      "title": "Attach photos offline",
+      "slug": "pwa-offline-photo-attachments",
+      "start_tag": "node-react/04-photos-start-v0.1.3",
+      "end_tag": "node-react/04-photos-end-v0.1.2",
+      "start_commit": "576136375b91ecdfe384db6d23014ed11d6009a5",
+      "end_commit": "54743719fb008bf8867ac30393cb34686da8cd70",
+      "source_file_count": 36,
+      "start_branch": "node-react/04-photos-start",
+      "end_branch": "node-react/04-photos-end",
+      "steps": [
+        {
+          "number": 1,
+          "name": "02-start",
+          "meaning": "Complete local text drafts/auth/shell.",
+          "ref": "steps/04-photos/01-02-start",
+          "commit": "576136375b91ecdfe384db6d23014ed11d6009a5",
+          "previous_commit": "576136375b91ecdfe384db6d23014ed11d6009a5",
+          "patch": "01-02-start.patch",
+          "files": [],
+          "unchanged": true
+        },
+        {
+          "number": 2,
+          "name": "03-provided-exercise",
+          "meaning": "Supplied photo validation/engine/UI/tests; file-change and preview lifetime deliberately unfinished.",
+          "ref": "steps/04-photos/02-03-provided-exercise",
+          "commit": "acd9dab36a7bf2e0ba3957a0e34b59c81854aebb",
+          "previous_commit": "576136375b91ecdfe384db6d23014ed11d6009a5",
+          "patch": "02-03-provided-exercise.patch",
+          "files": [
+            "README.md",
+            "apps/node-api/src/app.mjs",
+            "apps/react-web/src/main.jsx",
+            "apps/react-web/src/style.css",
+            "docs/IMPLEMENTATION.md",
+            "package.json",
+            "packages/offline-core/engine.js",
+            "packages/offline-core/photos.js",
+            "tests/fixtures/entrance-light.png",
+            "tests/fixtures/over-12mp.png",
+            "tests/photos-browser.cjs",
+            "tests/shell-browser.cjs"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 3,
+          "name": "04-preview-blocked",
+          "meaning": "Real selection and Blob preview code; inherited image CSP deliberately blocks Blob images. Not final source.",
+          "ref": "steps/04-photos/03-04-preview-blocked",
+          "commit": "024275e258611f32b24d206e208c31b285c9fe9e",
+          "previous_commit": "acd9dab36a7bf2e0ba3957a0e34b59c81854aebb",
+          "patch": "03-04-preview-blocked.patch",
+          "files": [
+            "apps/react-web/src/main.jsx"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 4,
+          "name": "05-end",
+          "meaning": "Exactc0af536 source: image-only Blob CSP permission; complete byte persistence and cleanup.",
+          "ref": "steps/04-photos/04-05-end",
+          "commit": "c835621a280cf64fa8e75ed9a6cee754157fefc9",
+          "previous_commit": "024275e258611f32b24d206e208c31b285c9fe9e",
+          "patch": "04-05-end.patch",
+          "files": [
+            "README.md",
+            "apps/node-api/src/app.mjs"
+          ],
+          "unchanged": false
+        }
+      ]
+    },
+    {
+      "part": 5,
+      "name": "references",
+      "title": "Cache dropdown choices",
+      "slug": "pwa-preload-offline-dropdowns",
+      "start_tag": "node-react/05-references-start-v0.1.2",
+      "end_tag": "node-react/05-references-end-v0.1.2",
+      "start_commit": "5d748d10c385c99cde8efd528979c57ab90b9cb1",
+      "end_commit": "af9aadd2cb5c376e365d9d3f77202d16d62c20ed",
+      "source_file_count": 39,
+      "start_branch": "node-react/05-references-start",
+      "end_branch": "node-react/05-references-end",
+      "steps": [
+        {
+          "number": 1,
+          "name": "02-start",
+          "meaning": "Complete auth/offline interface/text and photo drafts.",
+          "ref": "steps/05-references/01-02-start",
+          "commit": "5d748d10c385c99cde8efd528979c57ab90b9cb1",
+          "previous_commit": "5d748d10c385c99cde8efd528979c57ab90b9cb1",
+          "patch": "01-02-start.patch",
+          "files": [],
+          "unchanged": true
+        },
+        {
+          "number": 2,
+          "name": "03-provided-exercise",
+          "meaning": "Supplied lookup validation/UI/storage/engine helpers; reference commit and dependent-room reset deliberately missing. Not final release.",
+          "ref": "steps/05-references/02-03-provided-exercise",
+          "commit": "ba1898e7eeb15c60faa6b5f95c6a2641007ca47f",
+          "previous_commit": "5d748d10c385c99cde8efd528979c57ab90b9cb1",
+          "patch": "02-03-provided-exercise.patch",
+          "files": [
+            "README.md",
+            "apps/react-web/src/main.jsx",
+            "apps/react-web/src/style.css",
+            "docs/IMPLEMENTATION.md",
+            "package.json",
+            "packages/offline-core/engine.js",
+            "packages/offline-core/references.js",
+            "packages/offline-core/storage.js",
+            "tests/reference-recovery-browser.cjs",
+            "tests/references-browser.cjs",
+            "tests/shell-browser.cjs"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 3,
+          "name": "04-reference-commit",
+          "meaning": "Actual per-owner committed reference cache; manual location change still retains stale room in this deliberate exercise.",
+          "ref": "steps/05-references/03-04-reference-commit",
+          "commit": "c327248eae44ef77675aa15bc32c15e965bfa112",
+          "previous_commit": "ba1898e7eeb15c60faa6b5f95c6a2641007ca47f",
+          "patch": "03-04-reference-commit.patch",
+          "files": [
+            "packages/offline-core/engine.js"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 4,
+          "name": "05-end",
+          "meaning": "Exact revieweda806aca source with durable validated lists, dependent reset and honest reference/auth/retained-value recovery.",
+          "ref": "steps/05-references/04-05-end",
+          "commit": "1f21e39d7399d4f777f5a205a4029af8d6544ffd",
+          "previous_commit": "c327248eae44ef77675aa15bc32c15e965bfa112",
+          "patch": "04-05-end.patch",
+          "files": [
+            "README.md",
+            "packages/offline-core/engine.js"
+          ],
+          "unchanged": false
+        }
+      ]
+    },
+    {
+      "part": 6,
+      "name": "outbox",
+      "title": "Queue submissions without duplicates",
+      "slug": "pwa-durable-outbox-idempotency",
+      "start_tag": "node-react/06-outbox-start-v0.1.2",
+      "end_tag": "node-react/06-outbox-end-v0.1.2",
+      "start_commit": "89671b42d6ae3c78bd561bf3ee1f94c0ef212ab7",
+      "end_commit": "b5e0a5d952bffe1e09625e8ab150043cb8f9a98f",
+      "source_file_count": 44,
+      "start_branch": "node-react/06-outbox-start",
+      "end_branch": "node-react/06-outbox-end",
+      "steps": [
+        {
+          "number": 1,
+          "name": "02-start",
+          "meaning": "Complete auth/public offline shell/text and image drafts/protected reference choices prerequisite; no submission feature.",
+          "ref": "steps/06-outbox/01-02-start",
+          "commit": "89671b42d6ae3c78bd561bf3ee1f94c0ef212ab7",
+          "previous_commit": "89671b42d6ae3c78bd561bf3ee1f94c0ef212ab7",
+          "patch": "01-02-start.patch",
+          "files": [],
+          "unchanged": true
+        },
+        {
+          "number": 2,
+          "name": "03-provided-exercise",
+          "meaning": "Complete supplied outbox/Node/UI/test helpers with deliberately nonatomic report/photos and fresh operation ID on each manual retry; not final release.",
+          "ref": "steps/06-outbox/02-03-provided-exercise",
+          "commit": "4e943fb950020bed7f7c6338eca13ebf5c3e3ed5",
+          "previous_commit": "89671b42d6ae3c78bd561bf3ee1f94c0ef212ab7",
+          "patch": "02-03-provided-exercise.patch",
+          "files": [
+            "README.md",
+            "apps/node-api/package.json",
+            "apps/node-api/src/app.mjs",
+            "apps/node-api/src/database.mjs",
+            "apps/node-api/src/reference-data.mjs",
+            "apps/node-api/src/submissions.mjs",
+            "apps/node-api/test/submissions.test.mjs",
+            "apps/react-web/src/main.jsx",
+            "docs/IMPLEMENTATION.md",
+            "package-lock.json",
+            "package.json",
+            "packages/contracts/README.md",
+            "packages/offline-core/engine.js",
+            "tests/outbox-browser.cjs",
+            "tests/outbox-concurrency-browser.cjs",
+            "tests/shell-browser.cjs"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 3,
+          "name": "04-atomic-server",
+          "meaning": "Report/photo writes are now grouped atomically; deliberately incorrect fresh retry ID still produces duplicate operations.",
+          "ref": "steps/06-outbox/03-04-atomic-server",
+          "commit": "2e5841febd115f08fc6fa445221b63a00b80fb77",
+          "previous_commit": "4e943fb950020bed7f7c6338eca13ebf5c3e3ed5",
+          "patch": "03-04-atomic-server.patch",
+          "files": [
+            "apps/node-api/src/submissions.mjs"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 4,
+          "name": "05-end",
+          "meaning": "Exact reviewed end source with atomic original-owner queue, immutable stable-ID manual retry, SQL/report-image atomicity, committed receipt and honest cross-tab recovery.",
+          "ref": "steps/06-outbox/04-05-end",
+          "commit": "17f54ffa57300efb6c23661a1214b8575d294d09",
+          "previous_commit": "2e5841febd115f08fc6fa445221b63a00b80fb77",
+          "patch": "04-05-end.patch",
+          "files": [
+            "README.md",
+            "packages/offline-core/engine.js"
+          ],
+          "unchanged": false
+        }
+      ]
+    },
+    {
+      "part": 7,
+      "name": "retries",
+      "title": "Persist automatic retries",
+      "slug": "pwa-persistent-automatic-retries",
+      "start_tag": "node-react/07-retries-start-v0.1.2",
+      "end_tag": "node-react/07-retries-end-v0.1.2",
+      "start_commit": "94761caffe22c7b393f01f6384aed3d423fa44f1",
+      "end_commit": "6f7487032fe4b9b450ea2a03988343d57c508ec2",
+      "source_file_count": 47,
+      "start_branch": "node-react/07-retries-start",
+      "end_branch": "node-react/07-retries-end",
+      "steps": [
+        {
+          "number": 1,
+          "name": "02-start",
+          "meaning": "Complete manual immutable form/photo outbox and all prerequisites; no automatic retry scheduling yet.",
+          "ref": "steps/07-retries/01-02-start",
+          "commit": "94761caffe22c7b393f01f6384aed3d423fa44f1",
+          "previous_commit": "94761caffe22c7b393f01f6384aed3d423fa44f1",
+          "patch": "01-02-start.patch",
+          "files": [],
+          "unchanged": true
+        },
+        {
+          "number": 2,
+          "name": "03-provided-exercise",
+          "meaning": "Complete supplied retry/UI/test helpers but failed deadlines are not committed and background delivery uses the whole-editor lock; deliberately unfinished.",
+          "ref": "steps/07-retries/02-03-provided-exercise",
+          "commit": "00e7d6464d18c2461a209f839429ebc9e1f24c40",
+          "previous_commit": "94761caffe22c7b393f01f6384aed3d423fa44f1",
+          "patch": "02-03-provided-exercise.patch",
+          "files": [
+            "README.md",
+            "apps/react-web/src/main.jsx",
+            "apps/react-web/src/style.css",
+            "docs/IMPLEMENTATION.md",
+            "package.json",
+            "packages/contracts/README.md",
+            "packages/offline-core/engine.js",
+            "packages/offline-core/retry.js",
+            "packages/offline-core/storage.js",
+            "tests/outbox-browser.cjs",
+            "tests/outbox-concurrency-browser.cjs",
+            "tests/retries-browser.cjs",
+            "tests/retry-schedule.test.mjs",
+            "tests/shell-browser.cjs"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 3,
+          "name": "04-persisted-deadlines",
+          "meaning": "Retry deadline/server minimum now commit and survive reload; background HTTP still deliberately blocks the editor.",
+          "ref": "steps/07-retries/03-04-persisted-deadlines",
+          "commit": "36392321626dee19d1a92ac81c6b91f898406687",
+          "previous_commit": "00e7d6464d18c2461a209f839429ebc9e1f24c40",
+          "patch": "03-04-persisted-deadlines.patch",
+          "files": [
+            "packages/offline-core/engine.js"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 4,
+          "name": "05-end",
+          "meaning": "Exact reviewed persisted retries with independent delivery guard, original-owner lease/pause, honest error recovery and editable separate draft.",
+          "ref": "steps/07-retries/04-05-end",
+          "commit": "7e01b435b2a44ff5899b40c8013d5f75a8a60ce6",
+          "previous_commit": "36392321626dee19d1a92ac81c6b91f898406687",
+          "patch": "04-05-end.patch",
+          "files": [
+            "README.md",
+            "packages/offline-core/engine.js"
+          ],
+          "unchanged": false
+        }
+      ]
+    },
+    {
+      "part": 8,
+      "name": "sync",
+      "title": "Build a manual sync dashboard",
+      "slug": "pwa-manual-sync-dashboard",
+      "start_tag": "node-react/08-sync-start-v0.1.2",
+      "end_tag": "node-react/08-sync-end-v0.1.2",
+      "start_commit": "d067cf7283b74984366c0b8d2015bd1376abc6db",
+      "end_commit": "91834951c102027bc49cfc3cf8bf94444c5959ab",
+      "source_file_count": 49,
+      "start_branch": "node-react/08-sync-start",
+      "end_branch": "node-react/08-sync-end",
+      "steps": [
+        {
+          "number": 1,
+          "name": "02-start",
+          "meaning": "Complete persisted automatic retry prerequisite, no bulk dashboard yet.",
+          "ref": "steps/08-sync/01-02-start",
+          "commit": "d067cf7283b74984366c0b8d2015bd1376abc6db",
+          "previous_commit": "d067cf7283b74984366c0b8d2015bd1376abc6db",
+          "patch": "01-02-start.patch",
+          "files": [],
+          "unchanged": true
+        },
+        {
+          "number": 2,
+          "name": "03-provided-exercise",
+          "meaning": "Complete supplied sync/UI/history/tests with deliberately missing post-session batch guard and missing mid-batch account stop reason.",
+          "ref": "steps/08-sync/02-03-provided-exercise",
+          "commit": "fa36b7690269a13c3e052caaf79ac98d1f584fb2",
+          "previous_commit": "d067cf7283b74984366c0b8d2015bd1376abc6db",
+          "patch": "02-03-provided-exercise.patch",
+          "files": [
+            "README.md",
+            "apps/react-web/src/main.jsx",
+            "apps/react-web/src/style.css",
+            "docs/IMPLEMENTATION.md",
+            "package.json",
+            "packages/contracts/README.md",
+            "packages/offline-core/engine.js",
+            "tests/shell-browser.cjs",
+            "tests/sync-browser.cjs",
+            "tests/sync-coordination-browser.mjs"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 3,
+          "name": "04-batch-coordination",
+          "meaning": "Post-session batch exclusion fixed; interrupted account summary still deliberately omits its stop reason.",
+          "ref": "steps/08-sync/03-04-batch-coordination",
+          "commit": "df080f8aa32b8e5656ffbaeebff176c78cb0e5e6",
+          "previous_commit": "fa36b7690269a13c3e052caaf79ac98d1f584fb2",
+          "patch": "03-04-batch-coordination.patch",
+          "files": [
+            "packages/offline-core/engine.js"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 4,
+          "name": "05-end",
+          "meaning": "Exact reviewed bulk/status/history source, original-owner coordination and explicit stop/remaining summary.",
+          "ref": "steps/08-sync/04-05-end",
+          "commit": "88978892d96996d41afd7b72b4ec340591516851",
+          "previous_commit": "df080f8aa32b8e5656ffbaeebff176c78cb0e5e6",
+          "patch": "04-05-end.patch",
+          "files": [
+            "README.md",
+            "packages/offline-core/engine.js"
+          ],
+          "unchanged": false
+        }
+      ]
+    },
+    {
+      "part": 9,
+      "name": "session",
+      "title": "Recover an expired session",
+      "slug": "pwa-expired-session-sync-recovery",
+      "start_tag": "node-react/09-session-start-v0.1.2",
+      "end_tag": "node-react/09-session-end-v0.1.2",
+      "start_commit": "fd7c96d9bc2c102bd7bab9ef102efce7c9b98a36",
+      "end_commit": "63d84946ec75078f0f43fff42f4b79406c263d5a",
+      "source_file_count": 52,
+      "start_branch": "node-react/09-session-start",
+      "end_branch": "node-react/09-session-end",
+      "steps": [
+        {
+          "number": 1,
+          "name": "02-start",
+          "meaning": "Complete manual/automatic immutable outbox and sync dashboard; no short-access renewal or login resumption yet.",
+          "ref": "steps/09-session/01-02-start",
+          "commit": "fd7c96d9bc2c102bd7bab9ef102efce7c9b98a36",
+          "previous_commit": "fd7c96d9bc2c102bd7bab9ef102efce7c9b98a36",
+          "patch": "01-02-start.patch",
+          "files": [],
+          "unchanged": true
+        },
+        {
+          "number": 2,
+          "name": "03-provided-exercise",
+          "meaning": "Complete supplied short-access API, renewal/resumption helpers and tests; client omits bounded renewal dispatch and original-owner auth-row resumption call.",
+          "ref": "steps/09-session/02-03-provided-exercise",
+          "commit": "7215ac981e81c8c80c42a69025416359ae6d44e9",
+          "previous_commit": "fd7c96d9bc2c102bd7bab9ef102efce7c9b98a36",
+          "patch": "02-03-provided-exercise.patch",
+          "files": [
+            "README.md",
+            "apps/node-api/src/app.mjs",
+            "apps/node-api/test/auth.test.mjs",
+            "apps/react-web/src/main.jsx",
+            "docs/IMPLEMENTATION.md",
+            "package.json",
+            "packages/contracts/README.md",
+            "packages/offline-core/engine.js",
+            "tests/drafts-browser.cjs",
+            "tests/retries-browser.cjs",
+            "tests/session-notice-browser.mjs",
+            "tests/session-recovery-browser.cjs",
+            "tests/session-security-browser.mjs",
+            "tests/shell-browser.cjs"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 3,
+          "name": "04-renew-access",
+          "meaning": "Bounded shared renewal and same-request replay fixed; original-owner login still deliberately leaves auth rows stopped.",
+          "ref": "steps/09-session/03-04-renew-access",
+          "commit": "626e76e833bb5ce57674eb643b60d165ac5e3f94",
+          "previous_commit": "7215ac981e81c8c80c42a69025416359ae6d44e9",
+          "patch": "03-04-renew-access.patch",
+          "files": [
+            "packages/offline-core/engine.js"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 4,
+          "name": "05-end",
+          "meaning": "Exact reviewed server access renewal and scoped original-owner auth resumption with current notice recovery.",
+          "ref": "steps/09-session/04-05-end",
+          "commit": "dc5d0b33b1624324c9f4d3b2dec04a84aa41c48c",
+          "previous_commit": "626e76e833bb5ce57674eb643b60d165ac5e3f94",
+          "patch": "04-05-end.patch",
+          "files": [
+            "README.md",
+            "packages/offline-core/engine.js"
+          ],
+          "unchanged": false
+        }
+      ]
+    },
+    {
+      "part": 10,
+      "name": "deploy",
+      "title": "Run and recover over HTTPS",
+      "slug": "pwa-local-https-deployment-verification",
+      "start_tag": "node-react/10-deploy-start-v0.1.2",
+      "end_tag": "node-react/10-deploy-end-v0.1.2",
+      "start_commit": "52f15e1828cdae2a9e6997976e4280bda70d833c",
+      "end_commit": "26af4a2c18d0752357dfe38a4fea867a68b25f42",
+      "source_file_count": 60,
+      "start_branch": "node-react/10-deploy-start",
+      "end_branch": "node-react/10-deploy-end",
+      "steps": [
+        {
+          "number": 1,
+          "name": "02-start",
+          "meaning": "Complete single-original-account offline form/photo queue, retries, dashboard and renewed-login recovery; production deployment helpers not yet included.",
+          "ref": "steps/10-deploy/01-02-start",
+          "commit": "52f15e1828cdae2a9e6997976e4280bda70d833c",
+          "previous_commit": "52f15e1828cdae2a9e6997976e4280bda70d833c",
+          "patch": "01-02-start.patch",
+          "files": [],
+          "unchanged": true
+        },
+        {
+          "number": 2,
+          "name": "03-provided-exercise",
+          "meaning": "Complete production/runtime/HTTPS/provisioning/backup/controller/tests supplied; deliberately omits explicit production database-path requirement and copies only database on restore, not the stable session secret. Not release source.",
+          "ref": "steps/10-deploy/02-03-provided-exercise",
+          "commit": "a3ef982ef0dac6d711450c4eeb17d8d90f62bb8e",
+          "previous_commit": "52f15e1828cdae2a9e6997976e4280bda70d833c",
+          "patch": "02-03-provided-exercise.patch",
+          "files": [
+            "DEPLOYMENT.md",
+            "README.md",
+            "apps/node-api/scripts/create-user.mjs",
+            "apps/node-api/scripts/recovery.mjs",
+            "apps/node-api/src/app.mjs",
+            "apps/node-api/src/config.mjs",
+            "apps/node-api/src/database.mjs",
+            "apps/node-api/src/server.mjs",
+            "apps/node-api/test/deployment.test.mjs",
+            "apps/react-web/src/main.jsx",
+            "package.json",
+            "scripts/https-lab.cjs",
+            "tests/deployment-https-browser.cjs",
+            "tests/lab-lifecycle.test.cjs",
+            "tests/shell-browser.cjs"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 3,
+          "name": "04-explicit-storage",
+          "meaning": "Missing production database path now rejected; restore still deliberately omits its stable session secret.",
+          "ref": "steps/10-deploy/03-04-explicit-storage",
+          "commit": "55ac4c70bfba7db4339fba2946b372d56c4b144d",
+          "previous_commit": "a3ef982ef0dac6d711450c4eeb17d8d90f62bb8e",
+          "patch": "03-04-explicit-storage.patch",
+          "files": [
+            "apps/node-api/src/config.mjs"
+          ],
+          "unchanged": false
+        },
+        {
+          "number": 4,
+          "name": "05-end",
+          "meaning": "Exact reviewed complete runtime/private storage/real HTTPS test and checked non-overwriting database-plus-secret recovery; temporary hostname is not durable hosting.",
+          "ref": "steps/10-deploy/04-05-end",
+          "commit": "d591d92f09b7d8940000d1b6ddb9205d633befb7",
+          "previous_commit": "55ac4c70bfba7db4339fba2946b372d56c4b144d",
+          "patch": "04-05-end.patch",
+          "files": [
+            "README.md",
+            "apps/node-api/scripts/recovery.mjs"
+          ],
+          "unchanged": false
+        }
+      ]
+    }
+  ]
+}
