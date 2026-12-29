@@ -28,7 +28,8 @@ export function createApp(options = {}) {
   if (trustProxy) app.set('trust proxy', 1);
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
-    if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
+    if (req.path === '/api' || req.path.startsWith('/api/'))
+      res.set('Cache-Control', 'no-store');
     next();
   });
   app.get('/api/health', (_req, res) =>
@@ -90,23 +91,19 @@ export function createApp(options = {}) {
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     handler: (_req, res) =>
-      res
-        .status(429)
-        .json({
-          error: {
-            code: 'rate_limit',
-            message: 'Too many sign-in attempts. Wait a minute.'
-          }
-        })
+      res.status(429).json({
+        error: {
+          code: 'rate_limit',
+          message: 'Too many sign-in attempts. Wait a minute.'
+        }
+      })
   });
   app.post('/api/login', limiter, async (req, res) => {
     const user = authenticate(db, req.body?.username, req.body?.password);
     if (!user)
-      return res
-        .status(401)
-        .json({
-          error: { code: 'credentials', message: 'Check your username and password.' }
-        });
+      return res.status(401).json({
+        error: { code: 'credentials', message: 'Check your username and password.' }
+      });
     await new Promise((resolve, reject) =>
       req.session.regenerate((error) => (error ? reject(error) : resolve()))
     );
@@ -131,11 +128,9 @@ export function createApp(options = {}) {
   });
   app.get('/api/lookups', (req, res) => {
     if (!req.session.user)
-      return res
-        .status(401)
-        .json({
-          error: { code: 'sign_in', message: 'Sign in before reading protected data.' }
-        });
+      return res.status(401).json({
+        error: { code: 'sign_in', message: 'Sign in before reading protected data.' }
+      });
     res.json({
       version: '1',
       locations: [
@@ -158,17 +153,21 @@ export function createApp(options = {}) {
       next();
     });
     app.use(express.static(staticRoot));
-    app.get('/{*path}', (_req, res) =>
-      res.sendFile(path.resolve(staticRoot, 'index.html'))
-    );
+    app.get('/{*path}', (req, res) => {
+      // Missing worker/scripts/icons must fail installation, never masquerade as HTML.
+      const fileRequest = path.extname(req.path) || req.path.startsWith('/assets/');
+      if (fileRequest || !req.get('Accept')?.includes('text/html'))
+        return res
+          .status(404)
+          .json({ error: { code: 'not_found', message: 'Unknown public resource.' } });
+      res.sendFile(path.resolve(staticRoot, 'index.html'));
+    });
   }
   app.use((error, _req, res, _next) => {
     if (error.code === 'EBADCSRFTOKEN')
-      return res
-        .status(403)
-        .json({
-          error: { code: 'csrf', message: 'Refresh session security and retry.' }
-        });
+      return res.status(403).json({
+        error: { code: 'csrf', message: 'Refresh session security and retry.' }
+      });
     if (error.type === 'entity.too.large')
       return res
         .status(413)
