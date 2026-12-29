@@ -208,7 +208,16 @@ export class Fieldnotes {
     });
   }
   clearSessionFailure(authenticated) {
-    // Exercise: resolve only the recovered session's notice.
+    if (
+      ['session', 'connection'].includes(this.snapshot.noticeFor) ||
+      (authenticated && this.snapshot.noticeFor === 'login')
+    )
+      this.notify(
+        authenticated
+          ? 'Server session checked again. Local save status is unchanged.'
+          : 'Server is reachable. Sign in again to verify this workspace.',
+        'session'
+      );
   }
   clearEditorNotice() {
     if (['save', 'general'].includes(this.snapshot.noticeFor)) this.notify('', null);
@@ -348,7 +357,8 @@ export class Fieldnotes {
       throw forNotice(failure, 'save');
     }
     this.set({ draft: next, dirty: false, saveStatus: 'Saved on this device' });
-    // Exercise: resolve an earlier failed-save notice after commit.
+    if (this.snapshot.noticeFor === 'save')
+      this.notify('Draft saved on this device.', 'save');
     await this.refresh();
     this.broadcast();
     return next;
