@@ -1,10 +1,18 @@
-> Corrected checkpoint: `node-react/06-outbox-end-v0.1.2`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
+> Current checkout: **Part 06 end**. This lesson feature is complete; later features may not be present.
 
-# Part06 — Queue an immutable offline form and retry without duplicates
+# Offline Forms PWA — Node.js + React
 
-A standalone Node22.19/Express5 + React19/Vite8 checkpoint. Includes login, protected reference lists, public offline reopening and explicit text/photo draft saves from earlier parts. Node/React source passed bounded independent local technical review. Source delivery, teaching script, video and hosting are separate checks; no finished collection, other stack pairing or production-hosting claim.
+Build an offline forms app with persistent login, local drafts and photos, cached dropdowns, an upload queue, automatic retries, manual sync, session recovery and HTTPS setup.
+
+**Follow at your own pace.** Every lesson includes a starter, a finished application, ordered source checkpoints and readable diffs. The code is free to clone. This repository contains the Node.js/Express and React/Vite tutorial edition.
+
+## Run the completed app
+
+Install **Node 22.19.0**, npm and Git. These checkpoints use Node 22; another major version may not load their SQLite dependency.
 
 ```sh
+git clone https://github.com/kode-kombat/offline-forms-pwa.git
+cd offline-forms-pwa
 nvm use
 npm ci
 npm test
@@ -12,29 +20,74 @@ npm run build
 SEED_DEMO=1 SERVE_WEB=1 npm run start:api
 ```
 
-Open http://127.0.0.1:54260. If running another local reference, use an available `PORT` and open that origin. Fictional localhost fixtures: Holmes or Watson / community-demo-2026. Never seed/reuse these passwords in public hosting. This public teaching app permits one original local account: signing out locks it; signing in as a different account does not transfer its saved data.
+If you do not use nvm, install Node 22.19.0 directly and skip `nvm use`. Open **http://127.0.0.1:54260**. The synthetic localhost account is **Holmes / community-demo-2026**. Stop with Ctrl-C. Keep the demo server local; the included seeded account is unsuitable for public hosting. Read [deployment and recovery](DEPLOYMENT.md) for private account provisioning, HTTPS and storage requirements.
 
-For separate development processes use `npm run dev:api` plus `npm run dev:web`; the Vite proxy preserves Host. For the built offline behaviour use the server above. Public shell readiness, committed reference choices, local draft status, cookie authority and confirmed upload receipts are separate states.
+## Pick a lesson
 
-1. Sign in, wait for public offline readiness and Download reference lists.
-2. Fill a title (at least3 characters), location/room/category and notes. Optionally choose the supplied original `tests/fixtures/entrance-light.png`. Save incomplete drafts whenever useful; photo selection/removal needs explicit save.
-3. Disconnect with your browser's Network Offline controls in a disposable profile. Press **Queue immutable snapshot**. This saves then atomically converts the accepted original-owner draft revision into an outbox record with a stable operation ID and original image bytes. A new blank editor is separate from that frozen snapshot. Queueing is not sending.
-4. Reload offline. The queued snapshot remains. Editing another draft cannot mutate it. Browser storage is not an external backup and may be evicted or cleared.
-5. Reconnect, Check server session and press **Send <title>**. This checkpoint sends manually; it does not auto-send on login, online events, a timer or in a closed phone. After an expired session, sign in as the original owner and press Send again. Automatic retries and renewed sessions are later features.
-6. An interrupted acknowledgement can mean the server already saved the report. Retry the unchanged operation ID: Node returns its existing receipt. Sent means that receipt also committed locally. A temporary two-minute local send lease reduces simultaneous tab sends; the server's unique owner/operation key supplies final duplicate protection. After an interrupted tab, wait for the lease to expire before manual retry.
-7.422 or409 blocks that frozen snapshot. Use **Copy … to new draft**, correct the values and explicitly queue a new ID. The rejected original remains in history. Do not change the old payload while reusing its ID. Copies are unsaved until Save/Queue completes.
+You can begin at any lesson's starter; its prerequisites are included. Open the written guide alongside your editor. Each numbered step links to exactly what changed and to the complete files at that point.
 
-The receipt list is bounded to100 per server page and provides nextBefore. Local draft/outbox lists load compact summaries without image bytes/notes and show20 at a time; this is not an arbitrary-scale certification. Photos are original bytes with metadata,4 JPEG/PNG/WebP,2MiB each,6MiB total,12MP each; the server independently decodes and rejects animated/multi-page files. Transport is one bounded JSON/base64 request and atomic SQLite storage, not resumable multipart.
+| Part | Guide | Start | Finish | Compare |
+| --- | --- | --- | --- | --- |
+| 01 | [Persistent login](lessons/01-auth/README.md) | [`start`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/01-auth-start) | [`finish`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/01-auth-end) | [changes](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/01-auth-start...node-react/01-auth-end) |
+| 02 | [Reopen the app offline](lessons/02-shell/README.md) | [`start`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/02-shell-start) | [`finish`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/02-shell-end) | [changes](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/02-shell-start...node-react/02-shell-end) |
+| 03 | [Save local form drafts](lessons/03-drafts/README.md) | [`start`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/03-drafts-start) | [`finish`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/03-drafts-end) | [changes](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/03-drafts-start...node-react/03-drafts-end) |
+| 04 | [Attach photos offline](lessons/04-photos/README.md) | [`start`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/04-photos-start) | [`finish`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/04-photos-end) | [changes](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/04-photos-start...node-react/04-photos-end) |
+| 05 | [Cache dropdown choices](lessons/05-references/README.md) | [`start`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/05-references-start) | [`finish`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/05-references-end) | [changes](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/05-references-start...node-react/05-references-end) |
+| 06 | [Queue submissions without duplicates](lessons/06-outbox/README.md) | [`start`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/06-outbox-start) | [`finish`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/06-outbox-end) | [changes](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/06-outbox-start...node-react/06-outbox-end) |
+| 07 | [Persist automatic retries](lessons/07-retries/README.md) | [`start`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/07-retries-start) | [`finish`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/07-retries-end) | [changes](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/07-retries-start...node-react/07-retries-end) |
+| 08 | [Build a manual sync dashboard](lessons/08-sync/README.md) | [`start`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/08-sync-start) | [`finish`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/08-sync-end) | [changes](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/08-sync-start...node-react/08-sync-end) |
+| 09 | [Recover an expired session](lessons/09-session/README.md) | [`start`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/09-session-start) | [`finish`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/09-session-end) | [changes](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/09-session-start...node-react/09-session-end) |
+| 10 | [Run and recover over HTTPS](lessons/10-deploy/README.md) | [`start`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/10-deploy-start) | [`finish`](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/10-deploy-end) | [changes](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/10-deploy-start...node-react/10-deploy-end) |
+
+For example, to work on saved drafts:
 
 ```sh
-npm run test:browser:outbox
-npm run test:browser:references
-npm run test:browser:photos
-npm run test:browser
-npm run test:browser:storage
-npm run test:browser:shell
+git switch node-react/03-drafts-start
+git switch -c my-drafts-lesson
+npm ci
+npm test
 ```
 
-The browser suites use installed Chrome/Playwright and disposable data at390/1440. They are bounded local checks, not physical-phone/Safari/background delivery certification. API tests create temporary/in-memory databases; include real socket loss after commit, simultaneous duplicate/image requests, scoped photo recovery and a real SQL failure on the second attachment. Session/database files stay in ignored `.local`; do not distribute them. See `packages/contracts/README.md` for implemented endpoints and boundaries.
+Commit or stash your own changes before switching. Each checkpoint has its own dependency tree: run `npm ci` again after switching. Start a separate worktree if you want to keep another lesson open. Intermediate `steps/` tags include deliberately broken exercises; use a lesson's finish branch for the complete feature.
 
-For production a stable secret, HTTPS, actual persistent database storage, user provisioning and deployment verification are required. The dedicated real Node HTTPS deployment lesson comes later. One planned Gumroad collection will include all approved backend/frontend editions plus multiple-account support; none is claimed complete here and this public source has no purchase-only missing implementation.
+## Develop with the browser beside the editor
+
+In terminal 1:
+
+```sh
+SEED_DEMO=1 npm run dev:api
+```
+
+In terminal 2:
+
+```sh
+npm run dev:web
+```
+
+Open http://127.0.0.1:54261. Keep the API running in the first terminal. The frontend development server is for editing; offline shell checks use a built app on port 54260. Use the same origin when testing saved browser data. Moving between localhost, 127.0.0.1, ports or a new HTTPS hostname creates a different browser data store.
+
+## Tests and browser checks
+
+```sh
+npm test
+npm run test:scheduler
+npm run build
+npx playwright install chromium
+npm run test:browser:navigation
+```
+
+The final checkpoint also includes feature-specific browser tests listed in [the application notes](docs/APP-README.md) and `package.json`. Run them sequentially; they start their own temporary servers. Earlier checkpoints expose only the scripts for features present at that point. The public CI checks all twenty start/end checkpoints and the final browser navigation flow.
+
+## What the offline behavior means
+
+Save keeps a draft on this browser; **Queue** freezes a separate submission for upload. Images live in IndexedDB, not localStorage. Dropdown data must be downloaded while connected. Failed uploads retain their contents and show status/error details. A receipt, not an optimistic click, marks a form sent.
+
+Automatic retries run when the app is allowed to execute. Phones can suspend or close pages; this project does not promise an exact timer or uploads while a phone is closed. On reopening, due rows are reconciled. Expired server authentication is renewed when possible; otherwise the original account signs in again and eligible queued forms resume. This tutorial edition uses one original account per browser installation. Multiple-account and other framework editions are outside this public repository.
+
+The [video series](https://kodekombat.com/series/offline-forms-pwa) is scheduled for January 23–February 1, 2027. Companion articles and videos open on their release dates. Source is available now. The written guides and diffs let you stop at any change without matching the video's typing speed.
+
+## Source checkpoints
+
+[checkpoints.json](checkpoints.json) records every original commit, friendly branch and ordered step. Historical immutable tags from the videos are preserved. [docs/APP-README.md](docs/APP-README.md) contains the selected checkpoint's detailed application notes. [Navigation safety](NAVIGATION-SAFETY.md) explains how pending operations protect editor changes.
+
+Copyright 2026 Kode Kombat. [MIT License](LICENSE).

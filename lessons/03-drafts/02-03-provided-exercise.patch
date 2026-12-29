@@ -1,0 +1,2049 @@
+diff --git a/NAVIGATION-SAFETY.md b/NAVIGATION-SAFETY.md
+new file mode 100644
+index 0000000..2ad353f
+--- /dev/null
++++ b/NAVIGATION-SAFETY.md
+@@ -0,0 +1,19 @@
++# Pending draft navigation safety correction
++
++The original filming checkpoint checked dirty state before an asynchronous read,
++but left editing enabled. A contending IndexedDB transaction could delay Open;
++typing meanwhile was silently overwritten when that read completed.
++
++Open now uses the same exclusive local-operation boundary as Save. Fields and
++navigation controls are disabled while it reads. It checks dirty state inside
++that boundary, captures the original account and rereads the saved owner/lock
++before applying the result. It rejects a changed or locked workspace.
++
++Run `npm run test:browser:navigation` from a fresh install. The test uses real
++IndexedDB contention and the actual built UI at 390 and 1440 pixels. It checks
++pending editor/action controls, dirty-navigation refusal, committed new text and
++owner-lock/account changes. Synthetic test data and its owned API are disposable.
++
++Earlier immutable tags remain historical filming checkpoints, not corrected
++release candidates. Use the revised START-HERE and checkpoint index supplied
++with this archive. The movie correction segment explains this additional patch.
+diff --git a/README.md b/README.md
+index f9e90ac..1bcb7a4 100644
+--- a/README.md
++++ b/README.md
+@@ -1,12 +1,10 @@
+-# Part02 — Installable shell and offline reopening
++# Part03 — Save and reopen drafts offline
+ 
+-This end checkpoint builds on the complete Part01 Node/React authentication source. Start: node-react/02-shell-start-v0.1.0 at c473079250b4ac31e17ef7466d84d5b826407c10.
++This standalone Node/Express + React/Vite checkpoint includes completed login and offline-shell code. Start: node-react/03-drafts-start-v0.1.0 at95607433248c46bfdf3bb4816663ebe745790775. Finished feature tag: node-react/03-drafts-end-v0.1.0. The supplied checkpoint manifest records its exact commit.
+ 
+-## Persistent login from Part01
++## Run it
+ 
+-This checkpoint includes the completed Node/React login feature and adds the offline app shell. Drafts, photo storage and submission queues are not yet implemented.
+-
+-From this repository root, using Node22.19.x:
++Use Node22.19.x and npm from that runtime. From this repository root:
+ 
+ ```sh
+ nvm use
+@@ -16,32 +14,46 @@ npm run build
+ SEED_DEMO=1 SERVE_WEB=1 npm run start:api
+ ```
+ 
+-Open http://127.0.0.1:54260. Sign in with the published synthetic localhost fixture Holmes / community-demo-2026. Do not reuse it for real accounts or expose the seeded development app publicly.
++Open http://127.0.0.1:54260. The fictional localhost test account is Holmes / community-demo-2026. Watson uses the same demonstration password for wrong-account rejection. These are public synthetic fixtures: never reuse their passwords or expose a seeded development server publicly.
++
++Use a disposable browser profile and a separate origin when comparing checkpoints. The ignored .local directory holds the API database, session secret and test output. Do not delete useful local data to make a test pass. Browser drafts live in that browser profile's IndexedDB, not the API database.
++
++For edits, run SEED_DEMO=1 npm run dev:api and npm run dev:web in two terminals. Open http://127.0.0.1:54261. The explicit Vite proxy retains changeOrigin:false so Host matches browser Origin; keep origin/CSRF checks. Development mode does not register the worker: use the built, Node-served app for offline tests.
++
++## Try the feature
+ 
+-1. Before login, Check protected endpoint displays401.
+-2. Sign in. Check session shows the server's authenticated user; Check protected endpoint returns200.
+-3. Reload the page and verify the same server session restores the UI.
+-4. Sign out; Check session shows user:null and protected data returns401 again.
+-5. Stop/restart the Node process using the same .local folder/secret; an unexpired existing session remains valid. Use a separate browser profile when comparing start/end editions.
++1. Connected, wait for Ready for offline reopening on this device, then sign in as Holmes. The workspace identifies a server-checked session.
++2. Enter a title and notes. Typing shows Unsaved changes. Press Save draft and wait for Saved on this device: only a committed IndexedDB transaction earns that status.
++3. Set browser Network to Offline and reload. The interface and locally unlocked workspace reopen. Saved local workspace does not prove current server authorization. Last committed notes remain.
++4. Change notes offline, save and reload again. Committed changes remain. /api/session fails without a connection; private API responses never enter the shell cache.
++5. Reconnect and Check server session. A valid session is checked without replacing unsaved form text. If expired, sign in to the same account; saved drafts stay on the device.
++6. Edit the same draft in two tabs and save the first. Saving the older revision in the second fails without overwriting the first. Save separate copy preserves the second tab's text under a new ID.
++7. Sign out and lock saves dirty text first. A failed save stops sign-out and retains text. Local locking hides the workspace. Offline server logout stays pending until reconnect or Retry server sign-out succeeds. Reopening stays locked; sign in as the original account to unlock its drafts.
++8. Try Watson after Holmes claimed this workspace. The single-account edition rejects ownership transfer. Multiple-account switching is a separate planned feature.
+ 
+-The displayed response is actual API output; cookie/CSRF values are deliberately omitted. Auth uses established express-session and csrf-sync, persistent SQLite sessions, session-ID regeneration after login, HttpOnly/SameSite cookies and a sign-in limiter. Password verification uses Node scrypt. The cookie is an opaque signed session identifier, not browser-stored authorization or the password.
++Saved drafts shows20 matching summaries at a time, search and Show more drafts. Opening a draft loads full notes. New/open actions refuse to discard dirty edits: save first. Native page-leaving warnings are reminders, not backups.
+ 
+-Relevant files: apps/node-api/src/app.mjs (middleware/routes), database.mjs (users/session store), server.mjs (private local secret and server); apps/react-web/src/main.jsx (actual form and response checks). npm test covers API/CSRF/owner-independent persistence boundaries. Client and server are separate real applications; Vite dev mode can run in a second terminal for code edits, or the built app can be served by Node for the single-origin demonstration.
++## Persistence and limits
+ 
+-.local contains private generated secret, database and sessions; excluded from Git. Do not delete it to debug useful data. This is an offline interface with online server authentication, not offline authorization, a production deployment/security certification or a finished collection. Follow the later project guides before production.
++packages/offline-core/storage.js stores drafts and compact summaries in IndexedDB. change() writes both atomically and resolves on transaction completion, not individual request success. Save errors retain dirty text and allow retry. After a quota error, keep the page open and copy text before clearing data or leaving.
+ 
+-## Develop through Vite
++engine.js separates local save status from server-session status. The stored original owner and local lock associate work with an account; they are not a password, token, encryption or a security boundary against someone controlling the browser profile. Login/logout serialize across tabs using Web Locks, with an IndexedDB lease fallback. Revision checks stop stale overwrites. A tab observing another tab's lock attempts a separate emergency copy of dirty text before hiding; a failure keeps the text visible with a warning.
+ 
+-Terminal1: `SEED_DEMO=1 npm run dev:api`. Terminal2: `npm run dev:web`. Open http://127.0.0.1:54261. Use Node22.19 in each terminal. The explicit proxy keeps `changeOrigin:false` so the forwarded Host agrees with the browser Origin. Vite string shorthand rewrites Host, which causes the server origin check to reject sign-in. Keep origin/CSRF validation enabled. The built Node-served app uses54260 without this development proxy.
++The public-only generated worker excludes /api, /api/*, other origins and non-GET requests. Updates wait for existing clients, then remove only older shell caches; this does not delete IndexedDB drafts. The manifest and192/512 icons support installation on HTTPS or localhost where available. Browser installation menus and storage lifetimes vary.
+ 
+-## Verify this feature in the built app
++This feature stores text drafts only: no uploads, photos, dependent dropdown caching, submission queue or background retries yet. Clearing browser data, eviction or losing the device can remove local-only drafts. This is not public hosting or physical-phone/Safari certification.
+ 
+-Run `npm ci`, `npm test`, `npm run build`, then `SEED_DEMO=1 SERVE_WEB=1 npm run start:api`. Open http://127.0.0.1:54260 while online. Wait for **Ready for offline reopening on this device**. Set browser network mode to Offline and reload: the real React interface must reopen, while `/api/session` and protected requests must fail without cached responses. Reconnect and use Check session to recover the server identity.
++## Verify it
+ 
+-The install manifest and192/512 icons support browser installation on HTTPS or localhost; a physical-phone install is not certified by desktop emulation. Vite development intentionally does not register the worker. Use an isolated origin/profile for checkpoint tests; do not mix editions on the same origin without preserving or deliberately clearing their prior local data.
++```sh
++npm test
++npm run test:browser
++npm run test:browser:shell
++npm run test:browser:storage
++```
+ 
+-The generated worker precaches only the public build shell and fingerprinted assets. It never caches `/api` or `/api/*`, non-GET or cross-origin requests. Changed builds use a new cache fingerprint. No skipWaiting: an update waits for existing tabs to close before activation removes older shell caches. Shell updates do not implement form or photo persistence.
++Install Chrome first, or use PWA_BROWSER=chromium with Playwright Chromium installed. Tests use temporary origins/databases; they do not clear ordinary app data. They build the real app, run Chrome390/1440 and write ignored .local/draft-proof and .local/shell-proof evidence. The shell suite rebuilds a version to check waiting updates and missing-asset recovery.
+ 
+-## Automated browser proof
++Draft checks cover committed reload, offline saves, dirty text during session checks, quota rejection, request success followed by abort, stale-tab conflict/copy, logout preservation/locking and wrong-account rejection. The storage suite also checks a transient database-opening denial with retry and existing notes preserved, a blocked version1 upgrade followed by close/retry, and a continuing denial without a false Saved status. Independent technical revision2 passes the bounded source behavior; video, public deployment and owner review are separate.
+ 
+-`npm run test:browser` builds and runs isolated Chrome sessions at390/1440 pixels, actual offline reload/API failure/reconnect/logout, a two-tab waiting update, cache cleanup after tabs close, and a failed initial precache. Install Chrome first, or use `PWA_BROWSER=chromium` with Playwright Chromium installed. Evidence is written under ignored `.local/shell-proof`. Tests use their own random port/database; they do not clear your ordinary local app data. They rebuild the checkpoint bundle to exercise a genuine version change.
++One planned product contains every approved edition, including separate full-stack Next.js and C# Razor Pages. Public code does not require a separate starter purchase. Pricing, licensing, publication and deployment remain separate decisions.
+diff --git a/apps/react-web/package.json b/apps/react-web/package.json
+index 7986d83..03aa0fb 100644
+--- a/apps/react-web/package.json
++++ b/apps/react-web/package.json
+@@ -10,7 +10,8 @@
+   },
+   "dependencies": {
+     "react": "19.3.1",
+-    "react-dom": "19.3.1"
++    "react-dom": "19.3.1",
++    "@fieldnotes/offline-core": "*"
+   },
+   "devDependencies": {
+     "vite": "8.4.6",
+diff --git a/apps/react-web/src/main.jsx b/apps/react-web/src/main.jsx
+index dca3f31..2e64daf 100644
+--- a/apps/react-web/src/main.jsx
++++ b/apps/react-web/src/main.jsx
+@@ -1,172 +1,235 @@
+-import React, { useEffect, useState } from 'react';
++import React, { useEffect, useState, useSyncExternalStore } from 'react';
+ import { createRoot } from 'react-dom/client';
+-import './style.css';
++import { Fieldnotes } from '@fieldnotes/offline-core';
+ import { OfflineShell } from './offline-shell.jsx';
++import './style.css';
+ 
+-let csrfToken;
+-async function api(route, body, retry = true) {
+-  const response = await fetch('/api/' + route, {
+-    method: body === undefined ? 'GET' : 'POST',
+-    credentials: 'same-origin',
+-    cache: 'no-store',
+-    headers:
+-      body === undefined
+-        ? {}
+-        : { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+-    body: body === undefined ? undefined : JSON.stringify(body)
+-  });
+-  const data = await response.json();
+-  if (data.csrfToken) csrfToken = data.csrfToken;
+-  if (!response.ok) {
+-    if (data.error?.code === 'csrf' && retry) {
+-      await api('session');
+-      return api(route, body, false);
+-    }
+-    throw Error(data.error?.message || 'Request failed.');
+-  }
+-  return data;
+-}
++const engine = new Fieldnotes();
++const run = (task) => engine.safe(task);
+ function App() {
+-  const [user, setUser] = useState(null),
+-    [ready, setReady] = useState(false),
+-    [busy, setBusy] = useState(false),
+-    [notice, setNotice] = useState(''),
+-    [observed, setObserved] = useState(null);
+-  async function checkSession() {
+-    const data = await api('session');
+-    setUser(data.user);
+-    setObserved({ path: '/api/session', status: 200, body: { user: data.user } });
+-  }
+-  async function run(task) {
+-    setBusy(true);
+-    setNotice('');
+-    try {
+-      await task();
+-    } catch (error) {
+-      setNotice(
+-        navigator.onLine
+-          ? error.message || 'Could not reach the server.'
+-          : 'Offline: the interface reopened, but server identity cannot be checked. Reconnect to sign in or inspect protected data.'
+-      );
+-    } finally {
+-      setBusy(false);
+-    }
+-  }
++  const state = useSyncExternalStore(engine.subscribe, engine.getSnapshot);
++  const [search, setSearch] = useState(''),
++    [shown, setShown] = useState(20);
+   useEffect(() => {
+-    run(checkSession).finally(() => setReady(true));
++    engine.start();
++    return () => engine.dispose();
+   }, []);
++  useEffect(() => {
++    const warn = (event) => {
++      if (state.dirty) {
++        event.preventDefault();
++        event.returnValue = '';
++      }
++    };
++    addEventListener('beforeunload', warn);
++    return () => removeEventListener('beforeunload', warn);
++  }, [state.dirty]);
++  const rows = state.records.filter((row) =>
++    (row.form.title || '').toLowerCase().includes(search.toLowerCase())
++  );
+   return (
+     <main>
+-      <p className="eyebrow">FIELDNOTES / PART02 / NODE + REACT</p>
+-      <h1>Keep your login after reload.</h1>
++      <p className="eyebrow">FIELDNOTES / PART03 / NODE + REACT</p>
++      <h1>Save a draft on this device.</h1>
+       <p className="intro">
+-        The browser sends its session cookie. The Node server checks the saved session
+-        before trusting the request.
++        A local save is complete only after the browser commits it. This checkpoint does
++        not upload forms to a server.
+       </p>
+       <OfflineShell />
+-      <div role="status">{notice}</div>
+-      {!ready ? (
+-        <p>Checking the server session…</p>
+-      ) : user ? (
+-        <section className="panel">
+-          <h2>Signed in as {user.name}</h2>
+-          <p>
+-            Reload this page, then inspect the response below. A saved name in browser
+-            storage cannot authorize a server request.
+-          </p>
+-          <button
+-            disabled={busy}
+-            onClick={() =>
+-              run(async () => {
+-                await api('logout', {});
+-                await checkSession();
+-                setNotice('Signed out. The server session is revoked.');
+-              })
+-            }
+-          >
+-            Sign out
+-          </button>
+-        </section>
++      {!state.draft && <div role="status">{state.notice}</div>}
++      {!state.ready ? (
++        <p>Opening your workspace…</p>
+       ) : (
+-        <form
+-          className="panel"
+-          onSubmit={(e) => {
+-            e.preventDefault();
+-            const form = e.currentTarget,
+-              data = new FormData(form);
+-            run(async () => {
+-              await api('session');
+-              const result = await api('login', {
+-                username: data.get('username'),
+-                password: data.get('password')
+-              });
+-              setUser(result.user);
+-              form.reset();
+-              await checkSession();
+-              setNotice('Signed in. Reload to check session persistence.');
+-            });
+-          }}
+-        >
+-          <fieldset disabled={busy}>
+-            <legend>Sign in</legend>
+-            <label>
+-              Username
+-              <input name="username" autoComplete="username" required />
+-            </label>
+-            <label>
+-              Password
+-              <input
+-                name="password"
+-                type="password"
+-                autoComplete="current-password"
+-                required
+-              />
+-            </label>
+-            <button type="submit">Sign in</button>
+-          </fieldset>
+-          <p className="hint">
+-            Synthetic localhost fixture: Holmes / community-demo-2026
+-          </p>
+-        </form>
+-      )}
+-      <section className="panel result">
+-        <h2>Inspect the actual server response</h2>
+-        <div className="actions">
+-          <button disabled={busy} onClick={() => run(checkSession)}>
+-            Check session
+-          </button>
+-          <button
+-            className="secondary"
+-            disabled={busy}
+-            onClick={() =>
+-              run(async () => {
+-                const response = await fetch('/api/lookups', {
+-                  credentials: 'same-origin',
+-                  cache: 'no-store'
++        <>
++          {state.storageError && (
++            <button
++              className="secondary"
++              onClick={() => run(() => engine.start())}
++              disabled={state.busy}
++            >
++              Retry opening workspace
++            </button>
++          )}
++          {(!state.user || state.needsLogin) && (
++            <form
++              className="panel"
++              onSubmit={(event) => {
++                event.preventDefault();
++                const form = event.currentTarget,
++                  fields = new FormData(form);
++                run(async () => {
++                  await engine.login(fields.get('username'), fields.get('password'));
++                  form.reset();
+                 });
+-                setObserved({
+-                  path: '/api/lookups',
+-                  status: response.status,
+-                  body: await response.json()
+-                });
+-              })
+-            }
+-          >
+-            Check protected endpoint
+-          </button>
+-        </div>
+-        <pre tabIndex="0" aria-label="Actual API response">
+-          {observed ? JSON.stringify(observed, null, 2) : 'No response inspected yet.'}
+-        </pre>
+-        <p className="hint">
+-          Cookie and CSRF values are omitted from this display. Protected data
+-          returns401 after sign-out.
+-        </p>
+-      </section>
++              }}
++            >
++              <fieldset disabled={state.busy}>
++                <legend>Sign in to unlock saved work</legend>
++                <label>
++                  Username
++                  <input name="username" autoComplete="username" required />
++                </label>
++                <label>
++                  Password
++                  <input
++                    name="password"
++                    type="password"
++                    autoComplete="current-password"
++                    required
++                  />
++                </label>
++                <button type="submit">Sign in</button>
++              </fieldset>
++              <p className="hint">
++                Synthetic localhost fixture: Holmes / community-demo-2026. This
++                single-account workspace keeps its original owner.
++              </p>
++              {state.logoutPending && (
++                <button
++                  type="button"
++                  className="secondary"
++                  disabled={state.busy}
++                  onClick={() => run(() => engine.flushLogout())}
++                >
++                  Retry server sign-out
++                </button>
++              )}
++            </form>
++          )}
++          {state.user && (
++            <>
++              <section className="panel" aria-labelledby="workspace-title">
++                <h2 id="workspace-title">
++                  {state.needsLogin
++                    ? 'Saved local workspace'
++                    : 'Server session checked'}
++                  : {state.user.name}
++                </h2>
++                <p>
++                  {state.needsLogin
++                    ? 'Local access is not server authorization. Your unlocked workspace can keep local drafts while disconnected.'
++                    : 'This page checked the server session. Local drafts still stay on this device.'}
++                </p>
++                <div className="actions">
++                  <button
++                    className="secondary"
++                    disabled={state.busy}
++                    onClick={() => run(() => engine.checkSession())}
++                  >
++                    Check server session
++                  </button>
++                  <button
++                    className="secondary"
++                    disabled={state.busy}
++                    onClick={() => run(() => engine.logout())}
++                  >
++                    Sign out and lock
++                  </button>
++                </div>
++              </section>
++              {state.draft && (
++                <form
++                  className="panel"
++                  onSubmit={(event) => {
++                    event.preventDefault();
++                    engine.notify('Exercise: connect submit to local save.');
++                  }}
++                >
++                  <fieldset disabled={state.busy}>
++                    <legend>Inspection draft</legend>
++                    <label>
++                      Title
++                      <input
++                        name="title"
++                        value={state.draft.form.title}
++                        maxLength={120}
++                        onChange={(event) => engine.edit('title', event.target.value)}
++                      />
++                    </label>
++                    <label htmlFor="draft-notes">Notes</label>
++                    <textarea
++                      id="draft-notes"
++                      name="notes"
++                      rows="5"
++                      value={state.draft.form.notes}
++                      maxLength={6000}
++                      onChange={(event) => engine.edit('notes', event.target.value)}
++                    />
++                    <div className="actions">
++                      <button type="submit">Save draft</button>
++                      <button
++                        type="button"
++                        className="secondary"
++                        onClick={() => run(() => engine.saveCopy())}
++                      >
++                        Save separate copy
++                      </button>
++                      <button
++                        type="button"
++                        className="secondary"
++                        onClick={() => run(() => engine.newDraft())}
++                      >
++                        New draft
++                      </button>
++                    </div>
++                  </fieldset>
++                  <p role="status" aria-live="polite" className="save-state">
++                    {state.saveStatus}
++                  </p>
++                  <div role="status">{state.notice}</div>
++                  <p className="hint">
++                    Typing alone is not a completed save. Keep this page open after a
++                    save error and copy your text before leaving. Browser leaving
++                    warnings are not a backup.
++                  </p>
++                </form>
++              )}
++              <section className="panel" aria-labelledby="drafts-title">
++                <h2 id="drafts-title">Saved drafts</h2>
++                <label>
++                  Find a saved draft
++                  <input
++                    value={search}
++                    onChange={(event) => {
++                      setSearch(event.target.value);
++                      setShown(20);
++                    }}
++                  />
++                </label>
++                <p>
++                  {rows.length} matching drafts · {Math.min(shown, rows.length)} shown
++                </p>
++                <ul className="drafts">
++                  {rows.slice(0, shown).map((row) => (
++                    <li key={row.id}>
++                      <strong>{row.form.title || 'Untitled draft'}</strong>
++                      <span>Saved {new Date(row.updated).toLocaleString()}</span>
++                      <button
++                        className="secondary"
++                        disabled={state.busy}
++                        onClick={() => run(() => engine.openDraft(row.id))}
++                      >
++                        Open {row.form.title || 'untitled draft'}
++                      </button>
++                    </li>
++                  ))}
++                </ul>
++                {shown < rows.length && (
++                  <button
++                    className="secondary"
++                    onClick={() => setShown((value) => value + 20)}
++                  >
++                    Show more drafts
++                  </button>
++                )}
++              </section>
++            </>
++          )}
++        </>
++      )}
+       <aside>
+-        This checkpoint adds an installable offline interface. Saved form drafts, photo
+-        bytes and submission retries are later features. Offline reopening does not
+-        authenticate a server request.
++        Clearing browser data can remove local-only drafts. Photo attachments and server
++        delivery are later features.
+       </aside>
+     </main>
+   );
+diff --git a/apps/react-web/src/style.css b/apps/react-web/src/style.css
+index ad7eb6d..1ad22ff 100644
+--- a/apps/react-web/src/style.css
++++ b/apps/react-web/src/style.css
+@@ -127,3 +127,41 @@ pre:focus-visible {
+     font-size: 18px;
+   }
+ }
++textarea {
++  width: 100%;
++  font: inherit;
++  resize: vertical;
++  min-height: 140px;
++  border: 1px solid #91a6c3;
++  padding: 10px;
++  border-radius: 7px;
++}
++textarea:focus-visible {
++  outline: 3px solid #bf7819;
++  outline-offset: 3px;
++}
++.drafts {
++  list-style: none;
++  padding: 0;
++  display: grid;
++  gap: 16px;
++}
++.drafts li {
++  display: grid;
++  gap: 8px;
++  border-top: 1px solid #cbd7e7;
++  padding-top: 16px;
++  overflow-wrap: anywhere;
++}
++.drafts li span {
++  font-size: 14px;
++  color: #506682;
++}
++.drafts li button {
++  justify-self: start;
++  max-width: 100%;
++  text-align: left;
++}
++.save-state {
++  font-weight: 700;
++}
+diff --git a/docs/IMPLEMENTATION.md b/docs/IMPLEMENTATION.md
+index f5dc047..bb7197b 100644
+--- a/docs/IMPLEMENTATION.md
++++ b/docs/IMPLEMENTATION.md
+@@ -1,9 +1,23 @@
+-# Part01 checkpoint boundary
++# Part03 implementation boundary
+ 
+-This end checkpoint adds only online Node/React session login, reload restoration, protected reference access and logout to the working foundation. It deliberately does not include offline forms/photos/outbox/renewal. Run the README commands independently; six API tests and the built app verify this feature. Creator browser checks at390/1440 include a real server-process restart with stable SQLite and session secret.
++Start95607433248c46bfdf3bb4816663ebe745790775: complete offline shell. This local checkpoint adds text drafts and a single original-owner local workspace. No form delivery/photos yet.
+ 
+-A session is server authorization, not a saved browser display name. SQLite, established express-session/CSRF middleware and the supplied adapter are shown explicitly in the lesson. Public production hosting and later features are separate work. One eventual collection contains every approved edition; pricing/publication remain unselected.
++The Node API retains Express sessions/CSRF, persistent SQLite and network-only private routes. React renders the framework-independent engine; component state is not the persistence authority. Local save and server verification have separate statuses.
+ 
+-## Part02 shell boundary
++## Storage
+ 
+-The build plugin in apps/react-web/vite.config.js fingerprints emitted JS/CSS and install assets into a public-only cache. offline-shell.jsx observes real worker control, waiting updates and failed installation. Updates wait for existing clients, then delete only older fieldnotes-shell caches. Private API and mutations always require the network. The source deliberately adds no saved identity, drafts or photos at this checkpoint.
++IndexedDB version2 contains records and record_summaries. Every record change updates its summary atomically. Summaries omit notes and image bytes; selected drafts load full bodies. The UI shows20 rows, but still reads/sorts all summaries: this is not unbounded-storage scalability certification.
++
++Ordinary writes atomically check owner/unlocked state and revision. Completion, not request success, earns Saved. Failed/blocked database opening can be retried; old connections close on version change. Quota/abort preserve dirty text.
++
++## Identity and editing
++
++Save increments revision. Conflicts fail without overwriting; Save separate copy gets a new ID. New/open refuse dirty-text loss. Session checks preserve active edits. Busy local operations disable editing.
++
++Local unlocked identity grants no server authority. Logout saves dirty text, locks locally, and defers unreachable server revocation. Reopening locked work never trusts the cookie to unlock automatically. Another account cannot adopt records. Web Locks serialize identity changes; an IndexedDB lease is the fallback. BroadcastChannel/periodic/visibility checks reconcile tabs. A lock-triggered emergency copy cannot overwrite another tab's accepted revision; failure leaves text visible.
++
++## Earlier guarantees
++
++Build-fingerprinted public worker, waiting updates, missing-asset404, origin/CSRF and API cache exclusions remain. The shell test uses current draft UI headings/controls. Its cleanup touches shell caches, not draft storage.
++
++Independent technical revision2 passes the bounded local implementation. Fresh source delivery, companion deployment, coding-video review and owner approval remain separate gates; a source pass alone does not complete the tutorial.
+diff --git a/package-lock.json b/package-lock.json
+index 79c38c8..c78f77c 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -8,7 +8,8 @@
+       "name": "offline-forms-kit",
+       "version": "0.1.0",
+       "workspaces": [
+-        "apps/*"
++        "apps/*",
++        "packages/*"
+       ],
+       "devDependencies": {
+         "playwright": "1.66.1",
+@@ -33,6 +34,7 @@
+       "name": "@fieldnotes/react-web",
+       "version": "0.1.0",
+       "dependencies": {
++        "@fieldnotes/offline-core": "*",
+         "react": "19.3.1",
+         "react-dom": "19.3.1"
+       },
+@@ -45,6 +47,10 @@
+       "resolved": "apps/node-api",
+       "link": true
+     },
++    "node_modules/@fieldnotes/offline-core": {
++      "resolved": "packages/offline-core",
++      "link": true
++    },
+     "node_modules/@fieldnotes/react-web": {
+       "resolved": "apps/react-web",
+       "link": true
+@@ -385,6 +391,7 @@
+       "version": "13.2.0",
+       "resolved": "https://registry.npmjs.org/better-sqlite3/-/better-sqlite3-13.2.0.tgz",
+       "integrity": "sha512-Z8Q/9x/uNyKxA1v4FNodyItRVRw1TeKBrmj32JhxhR0ceNcBY+wMobt/Bv7M7TzwPAXjnZRtNaEsATnUZSKWZQ==",
++      "hasInstallScript": true,
+       "license": "MIT",
+       "dependencies": {
+         "node-addon-api": "^8.0.0"
+@@ -1973,6 +1980,10 @@
+       "resolved": "https://registry.npmjs.org/wrappy/-/wrappy-1.0.2.tgz",
+       "integrity": "sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==",
+       "license": "ISC"
++    },
++    "packages/offline-core": {
++      "name": "@fieldnotes/offline-core",
++      "version": "0.1.0"
+     }
+   }
+ }
+diff --git a/package.json b/package.json
+index 1198d17..40f5beb 100644
+--- a/package.json
++++ b/package.json
+@@ -7,7 +7,8 @@
+     "node": ">=22.19.0 <23"
+   },
+   "workspaces": [
+-    "apps/*"
++    "apps/*",
++    "packages/*"
+   ],
+   "scripts": {
+     "dev:api": "npm run dev -w @fieldnotes/node-api",
+@@ -15,7 +16,10 @@
+     "test": "npm run test -w @fieldnotes/node-api",
+     "build": "npm run build -w @fieldnotes/react-web",
+     "start:api": "npm run start -w @fieldnotes/node-api",
+-    "test:browser": "npm run build && node tests/shell-browser.cjs"
++    "test:browser": "npm run build && node tests/drafts-browser.cjs",
++    "test:browser:shell": "npm run build && node tests/shell-browser.cjs",
++    "test:browser:storage": "npm run build && node tests/storage-browser.cjs",
++    "test:browser:navigation": "npm run build && node tests/navigation-browser.cjs"
+   },
+   "devDependencies": {
+     "playwright": "1.66.1",
+diff --git a/packages/offline-core/engine.js b/packages/offline-core/engine.js
+new file mode 100644
+index 0000000..256d9b5
+--- /dev/null
++++ b/packages/offline-core/engine.js
+@@ -0,0 +1,395 @@
++import { all, read, put, change } from './storage.js';
++import { withIdentityLock } from './identity.js';
++
++const empty = () => ({ title: '', notes: '' });
++export class Fieldnotes {
++  constructor() {
++    this.listeners = new Set();
++    this.snapshot = {
++      ready: false,
++      storageError: false,
++      logoutPending: false,
++      user: null,
++      needsLogin: true,
++      draft: null,
++      dirty: false,
++      busy: false,
++      saveStatus: 'Not saved yet',
++      notice: '',
++      records: []
++    };
++    try {
++      this.channel =
++        typeof BroadcastChannel === 'function'
++          ? new BroadcastChannel('fieldnotes-drafts')
++          : null;
++    } catch {
++      this.channel = null;
++    }
++    if (this.channel)
++      this.channel.onmessage = () => this.safe(() => this.reconcile(true));
++  }
++  subscribe = (fn) => {
++    this.listeners.add(fn);
++    return () => this.listeners.delete(fn);
++  };
++  getSnapshot = () => this.snapshot;
++  set(patch) {
++    this.snapshot = { ...this.snapshot, ...patch };
++    for (const fn of this.listeners) fn();
++  }
++  notify(notice) {
++    this.set({ notice });
++  }
++  broadcast() {
++    this.channel?.postMessage({ changed: true });
++  }
++  async safe(fn) {
++    try {
++      return await fn();
++    } catch (error) {
++      this.notify(error.message || 'The operation did not complete.');
++    }
++  }
++  async exclusive(fn) {
++    if (this.snapshot.busy) throw Error('Wait for the current local operation.');
++    this.set({ busy: true });
++    try {
++      return await fn();
++    } finally {
++      this.set({ busy: false });
++    }
++  }
++  async api(route, body, retry = true) {
++    let response;
++    try {
++      response = await fetch('/api/' + route, {
++        method: body === undefined ? 'GET' : 'POST',
++        credentials: 'same-origin',
++        cache: 'no-store',
++        signal: AbortSignal.timeout(15000),
++        headers:
++          body === undefined
++            ? {}
++            : { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf || '' },
++        body: body === undefined ? undefined : JSON.stringify(body)
++      });
++    } catch {
++      this.set({ needsLogin: true });
++      throw Error('Could not reach the server. Local save status is shown separately.');
++    }
++    const data = await response.json();
++    if (data.csrfToken) this.csrf = data.csrfToken;
++    if (!response.ok) {
++      if (data.error?.code === 'csrf' && retry) {
++        await this.api('session');
++        return this.api(route, body, false);
++      }
++      throw Error(data.error?.message || 'The server request did not complete.');
++    }
++    return data;
++  }
++  async start() {
++    if (this.starting) return this.starting;
++    this.starting = (async () => {
++      let owner;
++      await this.exclusive(() =>
++        withIdentityLock(async () => {
++          owner = await read('device-owner');
++          if (owner?.locked) this.set({ logoutPending: Boolean(owner.logoutPending) });
++          else if (owner) await this.enter(owner.user, false);
++          this.set({ ready: true, storageError: false, notice: '' });
++        })
++      );
++      if (!this.timer) {
++        this.timer = setInterval(() => this.safe(() => this.reconcile(false)), 1000);
++        this.online = () =>
++          this.safe(async () => {
++            await this.flushLogout();
++            await this.checkSession();
++          });
++        this.offline = () => this.set({ needsLogin: true });
++        this.visible = () => {
++          if (!document.hidden) this.safe(() => this.reconcile(true));
++        };
++        addEventListener('offline', this.offline);
++        addEventListener('online', this.online);
++        document.addEventListener('visibilitychange', this.visible);
++      }
++      // Local drafts reopen before a slow or unreachable server can answer.
++      if (owner?.locked) this.safe(() => this.flushLogout());
++      else this.safe(() => this.checkSession());
++    })().catch((error) => {
++      this.starting = null;
++      this.set({
++        ready: true,
++        storageError: true,
++        notice:
++          'Could not open this workspace. Allow storage or close older app tabs, then retry. ' +
++          error.message
++      });
++    });
++    return this.starting;
++  }
++  blank() {
++    return {
++      id: crypto.randomUUID(),
++      ownerId: this.snapshot.user.id,
++      kind: 'draft',
++      revision: 0,
++      form: empty(),
++      photos: [],
++      updated: Date.now()
++    };
++  }
++  async enter(user, authenticated) {
++    const owner = await read('device-owner');
++    if (owner && owner.user.id !== user.id) {
++      await this.api('logout', {});
++      throw Error(
++        'This single-account workspace belongs to another account. Sign in to its original account; saved work cannot transfer.'
++      );
++    }
++    if (owner?.locked && !authenticated)
++      throw Error('Sign in to unlock the saved workspace.');
++    await put({ id: 'device-owner', user, locked: false, logoutPending: false });
++    const active = this.snapshot.user?.id === user.id ? this.snapshot.draft : null;
++    this.set({ user, needsLogin: !authenticated, logoutPending: false });
++    await this.refresh();
++    if (!active) {
++      const latest = this.snapshot.records[0],
++        row = latest ? await read(latest.id) : null;
++      this.set({
++        draft: row || this.blank(),
++        dirty: false,
++        saveStatus: row ? 'Saved on this device' : 'Not saved yet'
++      });
++    }
++    this.broadcast();
++  }
++  async checkSession() {
++    if (!this.snapshot.ready || this.snapshot.busy) return;
++    return withIdentityLock(async () => {
++      const owner = await read('device-owner');
++      if (owner?.locked) return;
++      const data = await this.api('session');
++      if (!data.user) {
++        this.set({ needsLogin: true });
++        return;
++      }
++      await this.enter(data.user, true);
++    });
++  }
++  async login(username, password) {
++    return this.exclusive(async () => {
++      if (this.snapshot.dirty) await this.save();
++      return withIdentityLock(async () => {
++        try {
++          await this.finishLogout();
++        } catch {}
++        await this.api('session');
++        const result = await this.api('login', { username, password });
++        try {
++          await this.enter(result.user, true);
++        } catch (error) {
++          this.set({ needsLogin: true });
++          try {
++            await this.api('logout', {});
++          } catch {}
++          throw error;
++        }
++        this.notify('Signed in. Saved drafts remain on this device.');
++      });
++    });
++  }
++  async logout() {
++    return this.exclusive(async () => {
++      if (this.snapshot.dirty) await this.save();
++      return withIdentityLock(async () => {
++        const owner = await read('device-owner');
++        if (owner) await put({ ...owner, locked: true, logoutPending: true });
++        this.set({
++          user: null,
++          draft: null,
++          records: [],
++          dirty: false,
++          needsLogin: true,
++          logoutPending: Boolean(owner)
++        });
++        this.broadcast();
++        try {
++          await this.finishLogout();
++          this.notify('Signed out. Saved drafts are locked for this account.');
++        } catch {
++          this.notify('Locked on this device. Reconnect and retry server sign-out.');
++        }
++      });
++    });
++  }
++  async finishLogout() {
++    const owner = await read('device-owner');
++    if (!owner?.locked || !owner.logoutPending) {
++      this.set({ logoutPending: false });
++      return;
++    }
++    await this.api('session');
++    await this.api('logout', {});
++    await change('device-owner', (row) =>
++      row?.locked ? { ...row, logoutPending: false } : undefined
++    );
++    this.set({ logoutPending: false });
++    this.broadcast();
++  }
++  flushLogout() {
++    return withIdentityLock(() => this.finishLogout());
++  }
++  edit(field, value) {
++    if (
++      this.snapshot.busy ||
++      !this.snapshot.draft ||
++      !['title', 'notes'].includes(field)
++    )
++      return;
++    this.set({
++      draft: {
++        ...this.snapshot.draft,
++        form: { ...this.snapshot.draft.form, [field]: value }
++      },
++      dirty: true,
++      saveStatus: 'Unsaved changes'
++    });
++  }
++  async save() {
++    const draft = this.snapshot.draft;
++    if (!draft || !this.snapshot.user)
++      throw Error('Open your workspace before saving.');
++    this.set({ saveStatus: 'Saving on this device…' });
++    const next = { ...draft, revision: draft.revision + 1, updated: Date.now() };
++    try {
++      await change(
++        draft.id,
++        (current) => {
++          if (
++            current &&
++            (current.kind !== 'draft' ||
++              current.ownerId !== draft.ownerId ||
++              current.revision !== draft.revision)
++          )
++            throw Error(
++              'This draft changed in another tab. Your text remains here; save a separate copy.'
++            );
++          return next;
++        },
++        draft.ownerId
++      );
++    } catch (error) {
++      this.set({ saveStatus: 'Save failed — not saved', dirty: true });
++      if (error.name === 'QuotaExceededError')
++        throw Error(
++          'Device storage is full. Keep this page open and copy your text; free space and retry.'
++        );
++      throw error;
++    }
++    this.set({ draft: next, dirty: false, saveStatus: 'Saved on this device' });
++    await this.refresh();
++    this.broadcast();
++    return next;
++  }
++  saveDraft() {
++    return this.exclusive(() => this.save());
++  }
++  async saveCopy() {
++    return this.exclusive(async () => {
++      if (!this.snapshot.draft) return;
++      this.set({
++        draft: { ...this.snapshot.draft, id: crypto.randomUUID(), revision: 0 },
++        dirty: true
++      });
++      await this.save();
++      this.notify('Saved a separate draft. The original remains intact.');
++    });
++  }
++  async newDraft() {
++    if (this.snapshot.busy) return;
++    if (this.snapshot.dirty)
++      throw Error('Save the current text before starting another draft.');
++    this.set({ draft: this.blank(), dirty: false, saveStatus: 'Not saved yet' });
++  }
++  async openDraft(id) {
++    return this.exclusive(async () => {
++      if (this.snapshot.dirty)
++        throw forNotice(
++          Error('Save current changes before opening another draft.'),
++          'save'
++        );
++      const ownerId = this.snapshot.user?.id;
++      if (!ownerId) throw Error('Draft unavailable for this account.');
++      const row = await read(id);
++      const owner = await read('device-owner');
++      if (
++        !row ||
++        row.kind !== 'draft' ||
++        row.ownerId !== ownerId ||
++        owner?.locked ||
++        owner?.user?.id !== ownerId ||
++        this.snapshot.user?.id !== ownerId
++      )
++        throw Error('Draft unavailable for this account.');
++      this.set({ draft: row, dirty: false, saveStatus: 'Saved on this device' });
++      this.clearEditorNotice();
++    });
++  }
++  async refresh() {
++    if (!this.snapshot.user) return;
++    this.set({
++      records: (await all())
++        .filter((row) => row.kind === 'draft' && row.ownerId === this.snapshot.user.id)
++        .sort((a, b) => b.updated - a.updated)
++    });
++  }
++  async reconcile(refresh) {
++    if (this.snapshot.busy) return;
++    const owner = await read('device-owner');
++    if (!this.snapshot.user) {
++      this.set({ logoutPending: Boolean(owner?.locked && owner.logoutPending) });
++      return;
++    }
++    if (owner?.locked || owner?.user?.id !== this.snapshot.user.id) {
++      this.set({ needsLogin: true });
++      if (this.snapshot.dirty && this.snapshot.draft) {
++        const draft = this.snapshot.draft;
++        // A new emergency copy cannot overwrite another tab's accepted revision.
++        try {
++          await put({
++            ...draft,
++            id: crypto.randomUUID(),
++            revision: 1,
++            updated: Date.now()
++          });
++        } catch {
++          throw Error(
++            'Another tab locked this workspace, but its unsaved copy could not be saved. Keep this page open and copy your text before leaving.'
++          );
++        }
++      }
++      this.set({
++        user: null,
++        draft: null,
++        records: [],
++        dirty: false,
++        needsLogin: true,
++        logoutPending: Boolean(owner?.logoutPending)
++      });
++      this.notify(
++        'This workspace was locked in another tab. Saved work stays on the device.'
++      );
++    } else if (refresh) await this.refresh();
++  }
++  dispose() {
++    clearInterval(this.timer);
++    this.channel?.close();
++    removeEventListener('online', this.online);
++    removeEventListener('offline', this.offline);
++    document.removeEventListener('visibilitychange', this.visible);
++  }
++}
+diff --git a/packages/offline-core/identity.js b/packages/offline-core/identity.js
+new file mode 100644
+index 0000000..fb8ce57
+--- /dev/null
++++ b/packages/offline-core/identity.js
+@@ -0,0 +1,39 @@
++import { change } from './storage.js';
++
++// Login and logout share one browser-wide lock so a delayed logout cannot revoke
++// the session created by a later login. The lease fallback recovers after a tab closes.
++export async function withIdentityLock(action) {
++  if (navigator.locks?.request)
++    return navigator.locks.request('fieldnotes-session-change', action);
++  const token = crypto.randomUUID(),
++    deadline = Date.now() + 20000;
++  let acquired = false;
++  while (!acquired) {
++    const row = await change('identity-lease', (current) =>
++      !current || current.until < Date.now()
++        ? { id: 'identity-lease', token, until: Date.now() + 45000 }
++        : undefined
++    );
++    acquired = row?.token === token;
++    if (!acquired) {
++      if (Date.now() > deadline)
++        throw Error('Another tab is changing the session. Wait and retry.');
++      await new Promise((resolve) => setTimeout(resolve, 100));
++    }
++  }
++  const heartbeat = setInterval(
++    () =>
++      change('identity-lease', (row) =>
++        row?.token === token ? { ...row, until: Date.now() + 45000 } : undefined
++      ).catch(() => {}),
++    5000
++  );
++  try {
++    return await action();
++  } finally {
++    clearInterval(heartbeat);
++    await change('identity-lease', (row) =>
++      row?.token === token ? { ...row, until: 0 } : undefined
++    );
++  }
++}
+diff --git a/packages/offline-core/package.json b/packages/offline-core/package.json
+new file mode 100644
+index 0000000..ab3c874
+--- /dev/null
++++ b/packages/offline-core/package.json
+@@ -0,0 +1,7 @@
++{
++  "name": "@fieldnotes/offline-core",
++  "version": "0.1.0",
++  "private": true,
++  "type": "module",
++  "exports": "./engine.js"
++}
+diff --git a/packages/offline-core/storage.js b/packages/offline-core/storage.js
+new file mode 100644
+index 0000000..c97d3c2
+--- /dev/null
++++ b/packages/offline-core/storage.js
+@@ -0,0 +1,126 @@
++let opened;
++function database() {
++  if (opened) return opened;
++  const pending = new Promise((resolve, reject) => {
++    const request = indexedDB.open('fieldnotes-kit-v1', 2);
++    request.onupgradeneeded = () => {
++      const db = request.result;
++      const records = db.objectStoreNames.contains('records')
++        ? request.transaction.objectStore('records')
++        : db.createObjectStore('records', { keyPath: 'id' });
++      const summaries = db.createObjectStore('record_summaries', { keyPath: 'id' });
++      const cursor = records.openCursor();
++      cursor.onsuccess = () => {
++        const row = cursor.result;
++        if (row) {
++          summaries.put(summary(row.value));
++          row.continue();
++        }
++      };
++    };
++    let abandoned = false;
++    request.onsuccess = () => {
++      if (abandoned) {
++        request.result.close();
++        return;
++      }
++      request.result.onversionchange = () => {
++        request.result.close();
++        if (opened === pending) opened = null;
++      };
++      resolve(request.result);
++    };
++    request.onerror = () => {
++      reject(request.error || Error('Local storage could not open.'));
++    };
++    request.onblocked = () => {
++      abandoned = true;
++      reject(Error('Close older Fieldnotes tabs, then retry opening local storage.'));
++    };
++  });
++  opened = pending;
++  pending.catch(() => {
++    if (opened === pending) opened = null;
++  });
++  return pending;
++}
++export async function all() {
++  const db = await database();
++  return new Promise((resolve, reject) => {
++    const q = db
++      .transaction('record_summaries')
++      .objectStore('record_summaries')
++      .getAll();
++    q.onsuccess = () => resolve(q.result);
++    q.onerror = () => reject(q.error);
++  });
++}
++export async function read(id) {
++  const db = await database();
++  return new Promise((resolve, reject) => {
++    const q = db.transaction('records').objectStore('records').get(id);
++    q.onsuccess = () => resolve(q.result);
++    q.onerror = () => reject(q.error);
++  });
++}
++export async function change(id, update, ownerId = null) {
++  const db = await database();
++  return new Promise((resolve, reject) => {
++    const tx = db.transaction(['records', 'record_summaries'], 'readwrite'),
++      store = tx.objectStore('records'),
++      summaries = tx.objectStore('record_summaries');
++    let value, failure;
++    const loadRecord = () => {
++      const q = store.get(id);
++      q.onsuccess = () => {
++        try {
++          value = update(q.result);
++          if (value?.then)
++            throw Error('Local transaction callbacks must be synchronous.');
++          if (value !== undefined) {
++            const request = store.put(value);
++            // Exercise: this resolves before transaction completion.
++            request.onsuccess = () => resolve(value);
++            summaries.put(summary(value));
++          }
++        } catch (e) {
++          failure = e;
++          tx.abort();
++        }
++      };
++    };
++    if (ownerId === null) loadRecord();
++    else {
++      const ownerRequest = store.get('device-owner');
++      ownerRequest.onsuccess = () => {
++        if (ownerRequest.result?.user?.id !== ownerId || ownerRequest.result.locked) {
++          failure = Error(
++            'This saved workspace is locked. Sign in to its account before saving.'
++          );
++          tx.abort();
++        } else loadRecord();
++      };
++    }
++    tx.oncomplete = () => {}; // Exercise: commit boundary missing.
++    tx.onabort = tx.onerror = () =>
++      reject(failure || tx.error || Error('Local save failed.'));
++  });
++}
++export const put = (value) => change(value.id, () => value);
++
++// Queue lists never clone or return image bytes; only selected drafts/uploads load them.
++function summary(row) {
++  const form = row.form ? { ...row.form, notes: '' } : undefined;
++  if (form) row = { ...row, form };
++  return row.photos
++    ? {
++        ...row,
++        photos: row.photos.map((photo) => ({
++          id: photo.id,
++          name: photo.name,
++          type: photo.type,
++          size: photo.bytes?.byteLength || photo.size || 0
++        }))
++      }
++    : row;
++}
+diff --git a/tests/drafts-browser.cjs b/tests/drafts-browser.cjs
+new file mode 100644
+index 0000000..7486605
+--- /dev/null
++++ b/tests/drafts-browser.cjs
+@@ -0,0 +1,280 @@
++const { chromium } = require('playwright'),
++  fs = require('node:fs'),
++  path = require('node:path'),
++  os = require('node:os'),
++  net = require('node:net'),
++  assert = require('node:assert/strict'),
++  { spawn } = require('node:child_process');
++const root = path.resolve(__dirname, '..'),
++  results = [];
++const delay = (ms) => new Promise((r) => setTimeout(r, ms));
++async function port() {
++  const s = net.createServer();
++  await new Promise((r) => s.listen(0, '127.0.0.1', r));
++  const p = s.address().port;
++  await new Promise((r) => s.close(r));
++  return p;
++}
++async function rows(page) {
++  return page.evaluate(
++    () =>
++      new Promise((resolve, reject) => {
++        const q = indexedDB.open('fieldnotes-kit-v1', 2);
++        q.onsuccess = () => {
++          const db = q.result,
++            r = db.transaction('records').objectStore('records').getAll();
++          r.onsuccess = () => {
++            db.close();
++            resolve(r.result.filter((x) => x.kind === 'draft'));
++          };
++          r.onerror = () => reject(r.error);
++        };
++        q.onerror = () => reject(q.error);
++      })
++  );
++}
++async function login(page, user = 'Holmes') {
++  await page.getByLabel('Username', { exact: true }).fill(user);
++  await page.getByLabel('Password', { exact: true }).fill('community-demo-2026');
++  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
++}
++async function saved(page) {
++  await page
++    .locator('.save-state')
++    .filter({ hasText: 'Saved on this device' })
++    .waitFor();
++}
++(async () => {
++  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'draft-proof-')),
++    number = await port(),
++    origin = `http://127.0.0.1:${number}`,
++    server = spawn(process.execPath, ['apps/node-api/src/server.mjs'], {
++      cwd: root,
++      env: {
++        ...process.env,
++        PORT: String(number),
++        DATABASE_PATH: path.join(temp, 'fixture.sqlite3'),
++        SEED_DEMO: '1',
++        SERVE_WEB: '1'
++      },
++      stdio: 'ignore'
++    });
++  let browser;
++  try {
++    for (let i = 0; i < 100; i++) {
++      try {
++        if ((await fetch(origin + '/api/health')).ok) break;
++      } catch {}
++      await delay(100);
++    }
++    browser = await chromium.launch({
++      channel: process.env.PWA_BROWSER || 'chrome',
++      headless: true
++    });
++    fs.mkdirSync(path.join(root, '.local/draft-proof'), { recursive: true });
++    for (const width of [390, 1440]) {
++      const context = await browser.newContext({ viewport: { width, height: 900 } }),
++        p = await context.newPage();
++      await p.goto(origin);
++      await p
++        .getByText('Ready for offline reopening on this device.', { exact: true })
++        .waitFor();
++      await login(p);
++      await p
++        .getByRole('heading', { name: /Server session checked: Holmes/ })
++        .waitFor();
++      await p.getByLabel('Title', { exact: true }).fill('Kitchen light ' + width);
++      await p
++        .getByLabel('Notes', { exact: true })
++        .fill('The light near the entrance does not turn on.');
++      await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await saved(p);
++      let data = await rows(p);
++      assert.equal(data.length, 1);
++      assert.equal(data[0].form.notes, 'The light near the entrance does not turn on.');
++      await context.setOffline(true);
++      await p.reload();
++      await p.getByRole('heading', { name: /Saved local workspace: Holmes/ }).waitFor();
++      assert.equal(
++        await p.getByLabel('Notes', { exact: true }).inputValue(),
++        'The light near the entrance does not turn on.'
++      );
++      await p
++        .getByLabel('Notes', { exact: true })
++        .fill('Saved offline after checking the switch.');
++      await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await saved(p);
++      await p.reload();
++      assert.equal(
++        await p.getByLabel('Notes', { exact: true }).inputValue(),
++        'Saved offline after checking the switch.'
++      );
++      const network = await p.evaluate(async () => {
++        try {
++          return (await fetch('/api/session', { cache: 'no-store' })).status;
++        } catch {
++          return 'network-failed';
++        }
++      });
++      assert.equal(network, 'network-failed');
++      await context.setOffline(false);
++      await p
++        .getByRole('heading', { name: /Server session checked: Holmes/ })
++        .waitFor();
++      await p
++        .getByLabel('Notes', { exact: true })
++        .fill('Unsaved text must survive a repeated server check.');
++      await p
++        .getByRole('button', { name: 'Check server session', exact: true })
++        .click();
++      await delay(250);
++      assert.equal(
++        await p.getByLabel('Notes', { exact: true }).inputValue(),
++        'Unsaved text must survive a repeated server check.'
++      );
++      await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await saved(p);
++      await p.evaluate(() => {
++        window.originalPut = IDBObjectStore.prototype.put;
++        IDBObjectStore.prototype.put = function (value, ...rest) {
++          if (value?.kind === 'draft')
++            throw new DOMException('fixture quota', 'QuotaExceededError');
++          return window.originalPut.call(this, value, ...rest);
++        };
++      });
++      await p
++        .getByLabel('Notes', { exact: true })
++        .fill('Keep this text after a quota failure.');
++      await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await p.locator('.save-state').filter({ hasText: 'Save failed' }).waitFor();
++      assert.equal(
++        await p.getByLabel('Notes', { exact: true }).inputValue(),
++        'Keep this text after a quota failure.'
++      );
++      assert.notEqual(
++        (await rows(p))[0].form.notes,
++        'Keep this text after a quota failure.'
++      );
++      await p.evaluate(() => {
++        IDBObjectStore.prototype.put = window.originalPut;
++        delete window.originalPut;
++      });
++      await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await saved(p);
++      await p.evaluate(() => {
++        window.originalPut = IDBObjectStore.prototype.put;
++        IDBObjectStore.prototype.put = function (value, ...rest) {
++          const request = window.originalPut.call(this, value, ...rest);
++          if (value?.kind === 'draft')
++            request.addEventListener('success', () => this.transaction.abort(), {
++              once: true
++            });
++          return request;
++        };
++      });
++      await p
++        .getByLabel('Notes', { exact: true })
++        .fill('A successful request is not a committed transaction.');
++      await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await p.locator('.save-state').filter({ hasText: 'Save failed' }).waitFor();
++      assert.notEqual(
++        (await rows(p))[0].form.notes,
++        'A successful request is not a committed transaction.'
++      );
++      await p.evaluate(() => {
++        IDBObjectStore.prototype.put = window.originalPut;
++        delete window.originalPut;
++      });
++      await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await saved(p);
++      const second = await context.newPage();
++      await second.goto(origin);
++      await second.getByLabel('Notes', { exact: true }).waitFor();
++      await second
++        .getByLabel('Notes', { exact: true })
++        .fill('The second tab has its own unsaved edit.');
++      await p
++        .getByLabel('Notes', { exact: true })
++        .fill('The first tab commits a newer revision.');
++      await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await saved(p);
++      await second.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await second.locator('.save-state').filter({ hasText: 'Save failed' }).waitFor();
++      assert.equal(
++        await second.getByLabel('Notes', { exact: true }).inputValue(),
++        'The second tab has its own unsaved edit.'
++      );
++      await second
++        .getByRole('button', { name: 'Save separate copy', exact: true })
++        .click();
++      await saved(second);
++      assert.equal((await rows(p)).length, 2);
++      await second.close();
++      await p
++        .getByLabel('Notes', { exact: true })
++        .fill('Preserve these changes before sign-out.');
++      await p.getByRole('button', { name: 'Sign out and lock', exact: true }).click();
++      await p.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
++      assert(
++        (await rows(p)).some(
++          (row) => row.form.notes === 'Preserve these changes before sign-out.'
++        )
++      );
++      await p.reload();
++      await p.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
++      assert.equal(await p.getByLabel('Notes', { exact: true }).count(), 0);
++      await login(p, 'Watson');
++      await p
++        .getByText('This single-account workspace belongs to another account.', {
++          exact: false
++        })
++        .waitFor();
++      assert.equal(await p.getByLabel('Notes', { exact: true }).count(), 0);
++      await login(p);
++      await p.getByLabel('Notes', { exact: true }).waitFor();
++      assert((await rows(p)).every((row) => row.ownerId === '1'));
++      await p.screenshot({
++        path: path.join(root, `.local/draft-proof/draft-${width}.png`),
++        fullPage: true
++      });
++      assert(
++        await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)
++      );
++      results.push({
++        width,
++        committedSaveRestored: true,
++        offlineSaveReload: true,
++        privateApiNetworkOnly: true,
++        dirtyTextSurvivesSessionCheck: true,
++        quotaFailureNotLabelledSaved: true,
++        requestSuccessFollowedByAbortNotSaved: true,
++        staleRevisionRejectedAndCopied: true,
++        logoutPreservesAndLocks: true,
++        wrongAccountCannotAdopt: true,
++        noPageOverflow: true
++      });
++      await context.close();
++    }
++    fs.writeFileSync(
++      path.join(root, '.local/draft-proof/results.json'),
++      JSON.stringify(
++        {
++          scope:
++            'Actual isolated built Chrome; not physical-device or arbitrary-storage-scale certification',
++          results
++        },
++        null,
++        2
++      )
++    );
++    console.log(JSON.stringify(results, null, 2));
++  } finally {
++    if (browser) await browser.close();
++    server.kill('SIGTERM');
++    await new Promise((r) => server.once('exit', r));
++    fs.rmSync(temp, { recursive: true, force: true });
++  }
++})().catch((e) => {
++  console.error(e);
++  process.exit(1);
++});
+diff --git a/tests/navigation-browser.cjs b/tests/navigation-browser.cjs
+new file mode 100644
+index 0000000..554c9cd
+--- /dev/null
++++ b/tests/navigation-browser.cjs
+@@ -0,0 +1,186 @@
++// Actual built UI + real IndexedDB contention. No mocked engine/storage responses.
++const { chromium } = require('playwright');
++const { spawn } = require('node:child_process');
++const fs = require('node:fs');
++const path = require('node:path');
++const os = require('node:os');
++const net = require('node:net');
++const assert = require('node:assert/strict');
++const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
++const root = process.cwd();
++const storage = fs.readFileSync(path.join(root, 'packages/offline-core/storage.js'), 'utf8');
++const dbName = storage.match(/indexedDB\.open\('([^']+)'/)[1];
++const results = [];
++const widths = (process.env.NAVIGATION_WIDTHS || '390,1440').split(',').map(Number);
++
++async function freePort() {
++  const socket = net.createServer();
++  await new Promise((resolve) => socket.listen(0, '127.0.0.1', resolve));
++  const port = socket.address().port;
++  await new Promise((resolve) => socket.close(resolve));
++  return port;
++}
++
++async function hold(page, ownerChange = null) {
++  await page.evaluate(async ({ dbName, ownerChange }) => {
++    const request = indexedDB.open(dbName, 2);
++    const db = await new Promise((resolve, reject) => {
++      request.onsuccess = () => resolve(request.result);
++      request.onerror = () => reject(request.error);
++    });
++    window.navigationHold = true;
++    const tx = db.transaction('records', 'readwrite');
++    const store = tx.objectStore('records');
++    function loop() {
++      const query = store.get('device-owner');
++      query.onsuccess = () => {
++        if (window.navigationHold) loop();
++        else if (ownerChange) {
++          const owner = query.result;
++          store.put(ownerChange === 'lock'
++            ? { ...owner, locked: true }
++            : { ...owner, user: { ...owner.user, id: 'another-synthetic-owner' } });
++        }
++      };
++    }
++    loop();
++    tx.oncomplete = () => db.close();
++  }, { dbName, ownerChange });
++}
++
++async function savedDrafts(page) {
++  return page.evaluate(async (dbName) => {
++    const request = indexedDB.open(dbName, 2);
++    const db = await new Promise((resolve) => request.onsuccess = () => resolve(request.result));
++    const query = db.transaction('records').objectStore('records').getAll();
++    const rows = await new Promise((resolve) => query.onsuccess = () => resolve(query.result));
++    db.close();
++    return rows.filter((row) => row.kind === 'draft').map((row) => row.form);
++  }, dbName);
++}
++
++(async () => {
++  let browser;
++  try {
++    browser = await chromium.launch({ channel: 'chrome', headless: true });
++    for (const width of widths) {
++      const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'fieldnotes-navigation-'));
++      const port = await freePort();
++      const origin = `http://127.0.0.1:${port}`;
++      const server = spawn(process.execPath, ['apps/node-api/src/server.mjs'], {
++        cwd: root,
++        env: { ...process.env, PORT: String(port), DATABASE_PATH: path.join(temporary, 'fixture.sqlite'),
++          SEED_DEMO: '1', SERVE_WEB: '1' },
++        stdio: 'ignore'
++      });
++      try {
++        let ready = false;
++        for (let attempt = 0; attempt < 100; attempt++) {
++          try { if ((await fetch(origin + '/api/health')).ok) { ready = true; break; } } catch {}
++          await delay(100);
++        }
++        assert(ready, 'Synthetic API must listen');
++        for (const scenario of ['editor-and-actions', 'locked-owner', 'changed-owner']) {
++          const context = await browser.newContext({ viewport: { width, height: 900 } });
++          const page = await context.newPage();
++          try {
++            await page.goto(origin);
++            await page.getByText('Ready for offline reopening on this device.', { exact: true }).waitFor();
++            await page.getByLabel('Username', { exact: true }).fill('Holmes');
++            await page.getByLabel('Password', { exact: true }).fill('community-demo-2026');
++            await page.getByRole('button', { name: 'Sign in', exact: true }).click();
++            await page.getByLabel('Title', { exact: true }).waitFor();
++            for (const title of ['Draft A', 'Draft B']) {
++              await page.getByLabel('Title', { exact: true }).fill(title);
++              await page.getByLabel('Notes', { exact: true }).fill(title + ' saved notes');
++              await page.getByRole('button', { name: 'Save draft', exact: true }).click();
++              await page.getByRole('button', { name: 'Open ' + title, exact: true }).waitFor();
++              if (title === 'Draft A') await page.getByRole('button', { name: 'New draft', exact: true }).click();
++            }
++            // Observe actual controlled-value assignments without changing their behavior.
++            await page.evaluate(() => {
++              const element = document.querySelector('#draft-notes');
++              const descriptor = Object.getOwnPropertyDescriptor(element, 'value') ||
++                Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
++              window.navigationValues = [element.value];
++              Object.defineProperty(element, 'value', {
++                configurable: true,
++                get() { return descriptor.get.call(this); },
++                set(value) { window.navigationValues.push(value); descriptor.set.call(this, value); }
++              });
++            });
++            await hold(page, scenario === 'locked-owner' ? 'lock' : scenario === 'changed-owner' ? 'change' : null);
++            await page.getByRole('button', { name: 'Open Draft A', exact: true }).click();
++            const notes = page.getByLabel('Notes', { exact: true });
++            assert(await notes.isDisabled(), 'Pending Open must disable Notes before the read resolves');
++            assert(await page.getByLabel('Title', { exact: true }).isDisabled());
++            for (const name of ['Save draft', 'New draft', 'Open Draft B', 'Queue immutable snapshot']) {
++              const button = page.getByRole('button', { name, exact: true });
++              if (await button.count()) {
++                assert(await button.isDisabled(), name + ' must not overlap pending Open');
++                // Even an attempted click on the disabled native control cannot change state.
++                await button.evaluate((element) => element.click());
++              }
++            }
++            assert.equal(await notes.inputValue(), 'Draft B saved notes');
++            await page.evaluate(() => window.navigationHold = false);
++            if (scenario === 'editor-and-actions') {
++              await page.waitForFunction(() => {
++                const element = document.querySelector('#draft-notes');
++                return element && !element.disabled;
++              });
++              await page.waitForFunction(() => document.querySelector('#draft-notes')?.value === 'Draft A saved notes');
++              await notes.fill('New text after Open completes');
++              await page.getByRole('button', { name: 'Open Draft B', exact: true }).click();
++              await page.getByText('Save current changes before opening another draft.', { exact: true }).waitFor();
++              assert.equal(await notes.inputValue(), 'New text after Open completes', 'Dirty text survives refused navigation');
++              await page.getByRole('button', { name: 'Save draft', exact: true }).click();
++              await page.waitForFunction(() => document.querySelector('.save-state')?.textContent?.includes('Saved on this device'));
++              const rows = await savedDrafts(page);
++              assert(rows.some((form) => form.title === 'Draft A' && form.notes === 'New text after Open completes'));
++              assert(rows.some((form) => form.title === 'Draft B' && form.notes === 'Draft B saved notes'));
++            } else {
++              await page.waitForFunction(() => {
++                const element = document.querySelector('#draft-notes');
++                if (element)
++                  return !element.disabled && document.body.textContent.includes('Draft unavailable for this account.');
++                // Reconciliation is allowed to close an account that became locked/unavailable.
++                return [...document.querySelectorAll('button')].some(button => button.textContent === 'Sign in');
++              });
++              const observed = await page.evaluate(() => window.navigationValues);
++              assert(!observed.includes('Draft A saved notes'), 'The rejected Open must never apply A, even before reconciliation hides the editor');
++              const view = await page.evaluate(() => {
++                const element = document.querySelector('#draft-notes');
++                return {
++                  notes: element ? element.value : null,
++                  login: [...document.querySelectorAll('button')].some(button => button.textContent === 'Sign in')
++                };
++              });
++              if (view.notes !== null)
++                assert.equal(view.notes, 'Draft B saved notes', 'Existing B remains if the account is still displayed');
++              else
++                assert(view.login, 'A reconciled locked account must require login');
++              const rows = await savedDrafts(page);
++              assert(rows.some(form => form.title === 'Draft A' && form.notes === 'Draft A saved notes'));
++              assert(rows.some(form => form.title === 'Draft B' && form.notes === 'Draft B saved notes'));
++            }
++            const result = { width, scenario, pendingEditorDisabled: true, assertionsPassed: true };
++            results.push(result);
++            console.log(JSON.stringify(result));
++          } finally { await context.close(); }
++        }
++      } finally {
++        if (server.exitCode === null) {
++          server.kill('SIGTERM');
++          await Promise.race([new Promise((resolve) => server.once('exit', resolve)), delay(5000)]);
++          if (server.exitCode === null) server.kill('SIGKILL');
++        }
++        fs.rmSync(temporary, { recursive: true, force: true });
++      }
++    }
++    const target = process.env.NAVIGATION_PROOF || '.local/navigation-proof/results.json';
++    fs.mkdirSync(path.dirname(target), { recursive: true });
++    fs.writeFileSync(target, JSON.stringify({ dbName, results, passed: true }, null, 2) + '\n');
++    console.log('PASS: pending Open protects editor text, serializes controls, and rejects changed or locked owners.');
++  } finally { await browser?.close(); }
++})().catch((error) => { console.error(error); process.exitCode = 1; });
+diff --git a/tests/shell-browser.cjs b/tests/shell-browser.cjs
+index 22a6725..a8ff515 100644
+--- a/tests/shell-browser.cjs
++++ b/tests/shell-browser.cjs
+@@ -84,20 +84,24 @@ async function until(fn, label) {
+       await page.getByLabel('Username', { exact: true }).fill('Holmes');
+       await page.getByLabel('Password', { exact: true }).fill('community-demo-2026');
+       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+-      await page.getByRole('heading', { name: 'Signed in as Holmes' }).waitFor();
++      await page
++        .getByRole('heading', { name: 'Server session checked: Holmes' })
++        .waitFor();
+       await context.setOffline(true);
+       await page.reload();
+       await page
+-        .getByRole('heading', { name: 'Keep your login after reload.', exact: true })
++        .getByRole('heading', { name: 'Save a draft on this device.', exact: true })
+         .waitFor();
+       await page
+         .getByText(
+-          'Offline: the interface reopened, but server identity cannot be checked.',
++          'Could not reach the server. Local save status is shown separately.',
+           { exact: false }
+         )
+         .waitFor();
+       assert(
+-        !(await page.getByRole('heading', { name: 'Signed in as Holmes' }).count()),
++        !(await page
++          .getByRole('heading', { name: 'Server session checked: Holmes' })
++          .count()),
+         'Offline shell falsely authenticated'
+       );
+       const api = await page.evaluate(async () => {
+@@ -139,14 +143,23 @@ async function until(fn, label) {
+         'Horizontal page overflow'
+       );
+       await context.setOffline(false);
+-      await page.getByRole('button', { name: 'Check session', exact: true }).click();
+-      await page.getByRole('heading', { name: 'Signed in as Holmes' }).waitFor();
+-      await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+-      await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
+       await page
+-        .getByRole('button', { name: 'Check protected endpoint', exact: true })
++        .getByRole('button', { name: 'Check server session', exact: true })
+         .click();
+-      await page.getByLabel('Actual API response').filter({ hasText: '401' }).waitFor();
++      await page
++        .getByRole('heading', { name: 'Server session checked: Holmes' })
++        .waitFor();
++      await page
++        .getByRole('button', { name: 'Sign out and lock', exact: true })
++        .click();
++      await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
++      const protectedStatus = await page.evaluate(
++        async () => (await fetch('/api/lookups', { cache: 'no-store' })).status
++      );
++      assert(
++        protectedStatus === 401,
++        'Server still permits protected requests after sign-out'
++      );
+       results.push({
+         width,
+         manifestAndIcons: true,
+@@ -190,7 +203,7 @@ async function until(fn, label) {
+     await context.setOffline(true);
+     await first.reload();
+     await first
+-      .getByRole('heading', { name: 'Keep your login after reload.', exact: true })
++      .getByRole('heading', { name: 'Save a draft on this device.', exact: true })
+       .waitFor();
+     await context.setOffline(false);
+     await first.close();
+@@ -249,7 +262,7 @@ async function until(fn, label) {
+       await broken.setOffline(true);
+       await failedPage.reload();
+       await failedPage
+-        .getByRole('heading', { name: 'Keep your login after reload.', exact: true })
++        .getByRole('heading', { name: 'Save a draft on this device.', exact: true })
+         .waitFor();
+       results.push({
+         restoredAssetRetryPreparesSuccessfully: true,
+diff --git a/tests/storage-browser.cjs b/tests/storage-browser.cjs
+new file mode 100644
+index 0000000..a590c08
+--- /dev/null
++++ b/tests/storage-browser.cjs
+@@ -0,0 +1,217 @@
++const { chromium } = require('playwright'),
++  assert = require('node:assert/strict'),
++  fs = require('node:fs'),
++  path = require('node:path'),
++  os = require('node:os'),
++  net = require('node:net'),
++  { spawn } = require('node:child_process');
++const root = path.resolve(__dirname, '..'),
++  delay = (ms) => new Promise((r) => setTimeout(r, ms));
++async function port() {
++  const s = net.createServer();
++  await new Promise((r) => s.listen(0, '127.0.0.1', r));
++  const p = s.address().port;
++  await new Promise((r) => s.close(r));
++  return p;
++}
++async function login(p) {
++  await p.getByLabel('Username', { exact: true }).fill('Holmes');
++  await p.getByLabel('Password', { exact: true }).fill('community-demo-2026');
++  await p.getByRole('button', { name: 'Sign in', exact: true }).click();
++  await p
++    .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++    .waitFor();
++}
++(async () => {
++  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fieldnotes-storage-')),
++    n = await port(),
++    origin = `http://127.0.0.1:${n}`,
++    results = [];
++  const server = spawn(process.execPath, ['apps/node-api/src/server.mjs'], {
++    cwd: root,
++    env: {
++      ...process.env,
++      PORT: String(n),
++      DATABASE_PATH: path.join(tmp, 'fixture.sqlite3'),
++      SEED_DEMO: '1',
++      SERVE_WEB: '1'
++    },
++    stdio: 'ignore'
++  });
++  let browser;
++  try {
++    for (let i = 0; i < 100; i++) {
++      try {
++        if ((await fetch(origin + '/api/health')).ok) break;
++      } catch {}
++      await delay(100);
++    }
++    browser = await chromium.launch({
++      channel: process.env.PWA_BROWSER || 'chrome',
++      headless: true
++    });
++    // A transient opening denial must not discard already committed work.
++    const context = await browser.newContext(),
++      p = await context.newPage();
++    await p.goto(origin);
++    await login(p);
++    await p
++      .getByLabel('Title', { exact: true })
++      .fill('Retain through a transient storage denial');
++    await p
++      .getByLabel('Notes', { exact: true })
++      .fill('Already committed notes survive a failed opening.');
++    await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++    await p
++      .locator('.save-state')
++      .filter({ hasText: 'Saved on this device' })
++      .waitFor();
++    await p.addInitScript(() => {
++      const actual = indexedDB.open.bind(indexedDB);
++      let calls = 0;
++      indexedDB.open = (...args) => {
++        if (calls++ === 0)
++          throw new DOMException('Transient opening denial fixture', 'SecurityError');
++        return actual(...args);
++      };
++    });
++    await p.reload();
++    await p
++      .getByRole('button', { name: 'Retry opening workspace', exact: true })
++      .waitFor();
++    await p
++      .getByRole('button', { name: 'Retry opening workspace', exact: true })
++      .click();
++    await p.getByLabel('Notes', { exact: true }).waitFor();
++    assert.equal(
++      await p.getByLabel('Notes', { exact: true }).inputValue(),
++      'Already committed notes survive a failed opening.'
++    );
++    results.push({
++      transientSynchronousOpenDenialRetry: true,
++      committedRecordPreservedWithoutReloadOrDeletion: true
++    });
++    await context.close();
++    // An old version1 connection deliberately blocks the genuine schema2 upgrade.
++    const blocked = await browser.newContext(),
++      old = await blocked.newPage();
++    await old.goto(origin + '/api/health');
++    await old.evaluate(
++      () =>
++        new Promise((resolve, reject) => {
++          const q = indexedDB.open('fieldnotes-kit-v1', 1);
++          q.onupgradeneeded = () =>
++            q.result.createObjectStore('records', { keyPath: 'id' });
++          q.onerror = () => reject(q.error);
++          q.onsuccess = () => {
++            window.heldOldDatabase = q.result;
++            window.heldOldDatabase.onversionchange = () => {};
++            const tx = q.result.transaction('records', 'readwrite'),
++              store = tx.objectStore('records');
++            store.put({
++              id: 'device-owner',
++              user: { id: '1', name: 'Holmes' },
++              locked: false,
++              logoutPending: false
++            });
++            store.put({
++              id: 'upgrade-fixture',
++              ownerId: '1',
++              kind: 'draft',
++              revision: 1,
++              updated: Date.now(),
++              form: { title: 'Before upgrade', notes: 'Original draft from schema1' },
++              photos: []
++            });
++            tx.oncomplete = () => resolve();
++            tx.onabort = () => reject(tx.error);
++          };
++        })
++    );
++    const next = await blocked.newPage();
++    await next.goto(origin);
++    await next
++      .getByRole('button', { name: 'Retry opening workspace', exact: true })
++      .waitFor();
++    assert(
++      (await next.locator('main').innerText()).includes('Close older Fieldnotes tabs')
++    );
++    await old.close();
++    await next
++      .getByRole('button', { name: 'Retry opening workspace', exact: true })
++      .click();
++    await next.getByLabel('Notes', { exact: true }).waitFor();
++    assert.equal(
++      await next.getByLabel('Notes', { exact: true }).inputValue(),
++      'Original draft from schema1'
++    );
++    const migrated = await next.evaluate(
++      () =>
++        new Promise((resolve, reject) => {
++          const q = indexedDB.open('fieldnotes-kit-v1', 2);
++          q.onerror = () => reject(q.error);
++          q.onsuccess = () => {
++            const db = q.result,
++              r = db
++                .transaction('record_summaries')
++                .objectStore('record_summaries')
++                .get('upgrade-fixture');
++            r.onsuccess = () => {
++              db.close();
++              resolve(r.result);
++            };
++            r.onerror = () => reject(r.error);
++          };
++        })
++    );
++    assert.equal(migrated.form.title, 'Before upgrade');
++    assert.equal(migrated.form.notes, '');
++    results.push({
++      blockedUpgradeShowsAction: true,
++      closeOldTabAndRetryRecovers: true,
++      schema1DraftPreserved: true,
++      summaryOmitsNoteBody: true
++    });
++    await blocked.close();
++    const denied = await browser.newContext();
++    await denied.addInitScript(() => {
++      indexedDB.open = () => {
++        throw new DOMException('Persistent opening denial fixture', 'SecurityError');
++      };
++    });
++    const d = await denied.newPage();
++    await d.goto(origin);
++    await d
++      .getByRole('button', { name: 'Retry opening workspace', exact: true })
++      .click();
++    await d
++      .getByRole('button', { name: 'Retry opening workspace', exact: true })
++      .waitFor();
++    assert.equal(await d.getByLabel('Notes', { exact: true }).count(), 0);
++    assert(!(await d.locator('main').innerText()).includes('Saved on this device'));
++    results.push({ permanentDenialRemainsHonest: true, noFalseCommittedSave: true });
++    await denied.close();
++    fs.mkdirSync(path.join(root, '.local/storage-proof'), { recursive: true });
++    fs.writeFileSync(
++      path.join(root, '.local/storage-proof/results.json'),
++      JSON.stringify(
++        {
++          scope:
++            'Actual isolated Chrome storage failure and migration fixtures; not physical-device or arbitrary storage-capacity certification',
++          results
++        },
++        null,
++        2
++      )
++    );
++    console.log(JSON.stringify(results, null, 2));
++  } finally {
++    if (browser) await browser.close();
++    server.kill('SIGTERM');
++    if (server.exitCode === null) await new Promise((r) => server.once('exit', r));
++    fs.rmSync(tmp, { recursive: true, force: true });
++  }
++})().catch((e) => {
++  console.error(e);
++  process.exit(1);
++});
