@@ -16,7 +16,7 @@ Read preparePhotos and the actual size/type/dimension limits before wiring the f
 
 ### 2. Manage preview lifetime
 
-Open [`apps/react-web/src/offline-shell.jsx`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/04-photos-end-v0.1.2/apps/react-web/src/offline-shell.jsx).
+Open [`apps/react-web/src/main.jsx`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/04-photos-end-v0.1.2/apps/react-web/src/main.jsx).
 
 Connect file selection and display Blob previews. Release object URLs when a preview is replaced or unmounted; do not revoke the active image before it is displayed. Allow selecting the same file again by resetting the file input appropriately.
 

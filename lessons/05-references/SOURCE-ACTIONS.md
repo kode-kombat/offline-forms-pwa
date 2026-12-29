@@ -22,7 +22,7 @@ Wait for durable storage before reporting that lists are downloaded. Keep refere
 
 ### 3. Reset dependent choices
 
-Open [`apps/react-web/src/offline-shell.jsx`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/05-references-end-v0.1.2/apps/react-web/src/offline-shell.jsx).
+Open [`packages/offline-core/engine.js`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/05-references-end-v0.1.2/packages/offline-core/engine.js).
 
 When the location changes, clear a room that no longer belongs to that location. Preserve unrelated dirty notes. Test a failed refresh, then reconnect and explicitly refresh again; a recovered session alone is not proof that a reference download succeeded.
 
