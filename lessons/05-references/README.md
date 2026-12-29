@@ -1,6 +1,6 @@
 # 05. Cache dropdown choices
 
-[All lessons](../../README.md) · [Video and article](https://kodekombat.com/learn/pwa-preload-offline-dropdowns) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/05-references-start...node-react/05-references-end)
+[All lessons](../../README.md) · [Video and article](https://kodekombat.com/posts/pwa-preload-offline-dropdowns) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/05-references-start-v0.1.2...node-react/05-references-end-v0.1.2)
 
 ## Start here
 
