@@ -72,7 +72,9 @@ function App() {
             disabled={busy}
             onClick={() =>
               run(async () => {
-                setNotice('Logout handler is not connected yet.');
+                await api('logout', {});
+                await checkSession();
+                setNotice('Signed out. The server session is revoked.');
               })
             }
           >

@@ -117,6 +117,18 @@ export function createApp(options = {}) {
     );
     res.json({ user, csrfToken });
   });
+  app.post('/api/logout', async (req, res) => {
+    await new Promise((resolve, reject) =>
+      req.session.destroy((error) => (error ? reject(error) : resolve()))
+    );
+    res.clearCookie('fieldnotes.sid', {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: production,
+      path: '/'
+    });
+    res.json({ ok: true });
+  });
   app.get('/api/lookups', (req, res) => {
     if (!req.session.user)
       return res
