@@ -1,0 +1,135 @@
+import express from 'express';
+import session from 'express-session';
+import { csrfSync } from 'csrf-sync';
+import { rateLimit } from 'express-rate-limit';
+import path from 'node:path';
+import { openDatabase, seedDemo, authenticate, SQLiteSessions } from './database.mjs';
+
+export function createApp(options = {}) {
+  const {
+    database = ':memory:',
+    secret = 'local-test-only-session-secret-do-not-deploy',
+    production = false,
+    demo = false,
+    staticRoot = null,
+    trustProxy = false
+  } = options;
+  if (production && (secret.length < 32 || secret.startsWith('local-test')))
+    throw Error('Production requires SESSION_SECRET.');
+  const db = openDatabase(database);
+  if (demo) seedDemo(db);
+  const store = new SQLiteSessions(db),
+    app = express();
+  app.locals.close = () => {
+    store.close();
+    db.close();
+  };
+  app.disable('x-powered-by');
+  if (trustProxy) app.set('trust proxy', 1);
+  app.use((req, res, next) => {
+    res.set('X-Content-Type-Options', 'nosniff');
+    if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
+    next();
+  });
+  app.get('/api/health', (_req, res) =>
+    res.json({ status: 'ok', backend: 'node-express', contractVersion: '1' })
+  );
+  app.use('/api', (req, res, next) => {
+    const method = {
+      '/session': 'GET',
+      '/login': 'POST',
+      '/logout': 'POST',
+      '/lookups': 'GET'
+    }[req.path];
+    if (!method)
+      return res
+        .status(404)
+        .json({ error: { code: 'not_found', message: 'Unknown API endpoint.' } });
+    if (req.method !== method)
+      return res
+        .set('Allow', method)
+        .status(405)
+        .json({ error: { code: 'method', message: 'Method not allowed.' } });
+    next();
+  });
+  app.use('/api', express.json({ limit: '16kb' }));
+  app.use(
+    '/api',
+    session({
+      name: 'fieldnotes.sid',
+      secret,
+      store,
+      resave: false,
+      saveUninitialized: false,
+      cookie: {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: production,
+        maxAge: 30 * 86400000
+      }
+    })
+  );
+  const { generateToken, csrfSynchronisedProtection } = csrfSync();
+  app.get('/api/session', (req, res) =>
+    res.json({ user: req.session.user || null, csrfToken: generateToken(req) })
+  );
+  app.use('/api', (req, res, next) => {
+    if (
+      req.method === 'POST' &&
+      req.headers.origin &&
+      req.headers.origin !== (options.origin || `${req.protocol}://${req.get('host')}`)
+    )
+      return res
+        .status(403)
+        .json({ error: { code: 'csrf', message: 'Different-site request rejected.' } });
+    csrfSynchronisedProtection(req, res, next);
+  });
+  const limiter = rateLimit({
+    windowMs: 60000,
+    limit: 10,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (_req, res) =>
+      res
+        .status(429)
+        .json({
+          error: {
+            code: 'rate_limit',
+            message: 'Too many sign-in attempts. Wait a minute.'
+          }
+        })
+  });
+  if (staticRoot) {
+    app.use((_req, res, next) => {
+      res.set(
+        'Content-Security-Policy',
+        "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+      );
+      next();
+    });
+    app.use(express.static(staticRoot));
+    app.get('/{*path}', (_req, res) =>
+      res.sendFile(path.resolve(staticRoot, 'index.html'))
+    );
+  }
+  app.use((error, _req, res, _next) => {
+    if (error.code === 'EBADCSRFTOKEN')
+      return res
+        .status(403)
+        .json({
+          error: { code: 'csrf', message: 'Refresh session security and retry.' }
+        });
+    if (error.type === 'entity.too.large')
+      return res
+        .status(413)
+        .json({ error: { code: 'invalid', message: 'Request too large.' } });
+    if (error instanceof SyntaxError)
+      return res
+        .status(400)
+        .json({ error: { code: 'invalid', message: 'Invalid JSON request.' } });
+    res
+      .status(500)
+      .json({ error: { code: 'server', message: 'The request could not complete.' } });
+  });
+  return app;
+}

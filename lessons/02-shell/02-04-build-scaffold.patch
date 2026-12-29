@@ -1,0 +1,134 @@
+diff --git a/apps/react-web/index.html b/apps/react-web/index.html
+index 4c7e9f5..5c91a30 100644
+--- a/apps/react-web/index.html
++++ b/apps/react-web/index.html
+@@ -1 +1,15 @@
+-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Fieldnotes · Node and React reference</title></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>
+\ No newline at end of file
++<!doctype html>
++<html lang="en">
++  <head>
++    <meta charset="UTF-8" />
++    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
++    <meta name="theme-color" content="#225794" />
++    <link rel="manifest" href="/manifest.webmanifest" />
++    <link rel="icon" href="/icon-192.png" />
++    <title>Fieldnotes · Node and React reference</title>
++  </head>
++  <body>
++    <div id="root"></div>
++    <script type="module" src="/src/main.jsx"></script>
++  </body>
++</html>
+diff --git a/apps/react-web/public/icon-192.png b/apps/react-web/public/icon-192.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..38d78b48db4582c32a9df5f3ff9ea8987eca285f
+GIT binary patch
+literal 665
+zcmeAS@N?(olHy`uVBq!ia0vp^2SAvE2}s`E_d9@rfhob$#WAE}&fB{ia}OJcI5=va
+z;CW}<UCsQ`C}~&Elh94g@(Eo}V)Gpo=IuY*bfvQT4u8ef<EQ7dFb2+aP+?LM6zFX5
+zU~y4W5MrFj(cwb8&`%q;>VN-w>smT%|JL-^HWa^kEAwim?czj6&-C85KkQLQiZ9qV
+z8Zt`SpI-B-q2bErOSgV;DwAT}ktgcG>Q=2k&CXZ)y`F_|*%7nd8#=$K{WfSM-QhXK
+zYmPtV5>H`5c=q<2Low?L9M#AOh}^!fJ7OL-`5*!>X?E<4)1rDOSjZ1p{6S<G?eKe#
+zaccWk)5aMF3eFibLuJhxO|~4X>iffa`2v%6<vqFY$r||wX8iKDuv1u;ChkUh)FQc{
+bP~?B6jNw_q1BX5XlN^JmtDnm{r-UW|VD!w3
+
+literal 0
+HcmV?d00001
+
+diff --git a/apps/react-web/public/icon-512.png b/apps/react-web/public/icon-512.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..6542bd0c1f06de9f55d4233b7450aabec93a2d3e
+GIT binary patch
+literal 2140
+zcmeAS@N?(olHy`uVBq!ia0y~yU;;9k7&t&wwUqN(1_lmgPZ!6KiaBrZ9?X5^AmR}C
+z$(8qJu=h8QHyRUVRWF`e&shD2@qRH^huh-H;<qZ3>g(3mt20#nI~&KqP|U&LFol7^
+zg>z(6S1P|T^}YXEaW0OjX7%a6X4RbT-#%CWoxQg$x#<022d@pRj1uRs@=H%_+{luk
+z5^n#-fz9os`-8+g|2FV%HtS;OdFXOzp3fZtCWD5}9KVgrUvnOa@>4vM^earLA#{%Y
+zjMF^p6d6uiR(|00d6dM&AfU>?UHPKne4^ZRL52nm#)w0Y*=nSMcQ(LcV$a#xYBg$`
+zf9f$ZbO?b|3?0hqd>q5!n0My8Px8g}FR!&@%V%H+1bdl8>S?pV@rTB;2cq{d4y*Jz
+zH(kFWQSbZgyD9AJk6*TvZ#E}0f<HOVc>G}|-vixy3=E4{7!<sQ33YC>_yL3Izt84v
+zYQFwBbAJCpX)+6^p9*IRfB3L}5F<AUs*;&>N2tC7jxq1H-}L@r#Pq?eoyUR=R%%5Y
+z%5QvddB!PLa3U4^w1aW}VH-VVh6ClrzxCCC<zm@^aN&kf6NYC-&Dk6WqRz=fN>0W(
+zPB-T7jP_?ZRv?z>ua?&_|NiUyGv*(8`K8JxmpSLuRr?7HJ?hLG1h@Z>VA>!m+0YpC
+zH(H?KtR|z*<4gBv0SnWg`U*p;@T5^$AAGrf)5Fxy{OJJ!z*Yl;r>mdKI;Vst0B0A%
+A$N&HU
+
+literal 0
+HcmV?d00001
+
+diff --git a/apps/react-web/public/manifest.webmanifest b/apps/react-web/public/manifest.webmanifest
+new file mode 100644
+index 0000000..c134bb0
+--- /dev/null
++++ b/apps/react-web/public/manifest.webmanifest
+@@ -0,0 +1,13 @@
++{
++  "name": "Fieldnotes — Offline inspections",
++  "short_name": "Fieldnotes",
++  "start_url": "/",
++  "scope": "/",
++  "display": "standalone",
++  "background_color": "#f3f6fb",
++  "theme_color": "#225794",
++  "icons": [
++    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
++    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
++  ]
++}
+diff --git a/apps/react-web/vite.config.js b/apps/react-web/vite.config.js
+index 49cfbab..d472324 100644
+--- a/apps/react-web/vite.config.js
++++ b/apps/react-web/vite.config.js
+@@ -1,7 +1,50 @@
+ import { defineConfig } from 'vite';
+ import react from '@vitejs/plugin-react';
++import { createHash } from 'node:crypto';
++import fs from 'node:fs';
++import path from 'node:path';
++function offlineShell() {
++  let root;
++  return {
++    name: 'fieldnotes-offline-shell',
++    configResolved(config) {
++      root = config.root;
++    },
++    generateBundle: {
++      order: 'post',
++      handler(_options, bundle) {
++        const files = [
++          '/',
++          '/index.html',
++          '/manifest.webmanifest',
++          '/icon-192.png',
++          '/icon-512.png',
++          ...Object.keys(bundle)
++            .filter((name) => name.startsWith('assets/'))
++            .map((name) => '/' + name)
++        ];
++        const hash = createHash('sha256');
++        for (const [name, file] of Object.entries(bundle).sort())
++          hash.update(name).update(file.code || file.source || '');
++        for (const name of ['manifest.webmanifest', 'icon-192.png', 'icon-512.png'])
++          hash.update(fs.readFileSync(path.join(root, 'public', name)));
++        const version =
++          (process.env.SHELL_VERSION || 'build') +
++          '-' +
++          hash.digest('hex').slice(0, 16);
++        this.emitFile({
++          type: 'asset',
++          fileName: 'sw.js',
++          source: `const CACHE=${JSON.stringify('fieldnotes-shell-' + version)};const SHELL=${JSON.stringify(files)};
++// Exercise: add install, activate and bounded fetch handlers here.
++`
++        });
++      }
++    }
++  };
++}
+ export default defineConfig({
+-  plugins: [react()],
++  plugins: [react(), offlineShell()],
+   server: {
+     proxy: { '/api': { target: 'http://127.0.0.1:54260', changeOrigin: false } }
+   }
