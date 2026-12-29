@@ -101,8 +101,7 @@ try {
     for (const name of ['users', 'sessions', 'reports', 'attachments'])
       if (counts[name] !== manifest.counts[name])
         throw Error('Recovery row counts differ.');
-    // Exercise: restore the stable session secret together with the verified database.
-    for (const name of ['fieldnotes.sqlite3']) {
+    for (const name of ['fieldnotes.sqlite3', 'session-secret']) {
       fs.copyFileSync(
         path.join(source, name),
         path.join(target, name),
