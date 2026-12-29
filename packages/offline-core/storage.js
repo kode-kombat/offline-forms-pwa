@@ -78,9 +78,7 @@ export async function change(id, update, ownerId = null) {
           if (value?.then)
             throw Error('Local transaction callbacks must be synchronous.');
           if (value !== undefined) {
-            const request = store.put(value);
-            // Exercise: this resolves before transaction completion.
-            request.onsuccess = () => resolve(value);
+            store.put(value);
             summaries.put(summary(value));
           }
         } catch (e) {
@@ -101,7 +99,7 @@ export async function change(id, update, ownerId = null) {
         } else loadRecord();
       };
     }
-    tx.oncomplete = () => {}; // Exercise: commit boundary missing.
+    tx.oncomplete = () => resolve(value);
     tx.onabort = tx.onerror = () =>
       reject(failure || tx.error || Error('Local save failed.'));
   });
