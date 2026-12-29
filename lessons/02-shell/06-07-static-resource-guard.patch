@@ -1,0 +1,143 @@
+diff --git a/apps/node-api/src/app.mjs b/apps/node-api/src/app.mjs
+index b9c1ad9..b2945a5 100644
+--- a/apps/node-api/src/app.mjs
++++ b/apps/node-api/src/app.mjs
+@@ -28,7 +28,8 @@ export function createApp(options = {}) {
+   if (trustProxy) app.set('trust proxy', 1);
+   app.use((req, res, next) => {
+     res.set('X-Content-Type-Options', 'nosniff');
+-    if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
++    if (req.path === '/api' || req.path.startsWith('/api/'))
++      res.set('Cache-Control', 'no-store');
+     next();
+   });
+   app.get('/api/health', (_req, res) =>
+@@ -90,23 +91,19 @@ export function createApp(options = {}) {
+     standardHeaders: 'draft-8',
+     legacyHeaders: false,
+     handler: (_req, res) =>
+-      res
+-        .status(429)
+-        .json({
+-          error: {
+-            code: 'rate_limit',
+-            message: 'Too many sign-in attempts. Wait a minute.'
+-          }
+-        })
++      res.status(429).json({
++        error: {
++          code: 'rate_limit',
++          message: 'Too many sign-in attempts. Wait a minute.'
++        }
++      })
+   });
+   app.post('/api/login', limiter, async (req, res) => {
+     const user = authenticate(db, req.body?.username, req.body?.password);
+     if (!user)
+-      return res
+-        .status(401)
+-        .json({
+-          error: { code: 'credentials', message: 'Check your username and password.' }
+-        });
++      return res.status(401).json({
++        error: { code: 'credentials', message: 'Check your username and password.' }
++      });
+     await new Promise((resolve, reject) =>
+       req.session.regenerate((error) => (error ? reject(error) : resolve()))
+     );
+@@ -131,11 +128,9 @@ export function createApp(options = {}) {
+   });
+   app.get('/api/lookups', (req, res) => {
+     if (!req.session.user)
+-      return res
+-        .status(401)
+-        .json({
+-          error: { code: 'sign_in', message: 'Sign in before reading protected data.' }
+-        });
++      return res.status(401).json({
++        error: { code: 'sign_in', message: 'Sign in before reading protected data.' }
++      });
+     res.json({
+       version: '1',
+       locations: [
+@@ -158,17 +153,21 @@ export function createApp(options = {}) {
+       next();
+     });
+     app.use(express.static(staticRoot));
+-    app.get('/{*path}', (_req, res) =>
+-      res.sendFile(path.resolve(staticRoot, 'index.html'))
+-    );
++    app.get('/{*path}', (req, res) => {
++      // Missing worker/scripts/icons must fail installation, never masquerade as HTML.
++      const fileRequest = path.extname(req.path) || req.path.startsWith('/assets/');
++      if (fileRequest || !req.get('Accept')?.includes('text/html'))
++        return res
++          .status(404)
++          .json({ error: { code: 'not_found', message: 'Unknown public resource.' } });
++      res.sendFile(path.resolve(staticRoot, 'index.html'));
++    });
+   }
+   app.use((error, _req, res, _next) => {
+     if (error.code === 'EBADCSRFTOKEN')
+-      return res
+-        .status(403)
+-        .json({
+-          error: { code: 'csrf', message: 'Refresh session security and retry.' }
+-        });
++      return res.status(403).json({
++        error: { code: 'csrf', message: 'Refresh session security and retry.' }
++      });
+     if (error.type === 'entity.too.large')
+       return res
+         .status(413)
+diff --git a/apps/node-api/test/static.test.mjs b/apps/node-api/test/static.test.mjs
+new file mode 100644
+index 0000000..c527b67
+--- /dev/null
++++ b/apps/node-api/test/static.test.mjs
+@@ -0,0 +1,45 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { createApp } from '../src/app.mjs';
++
++test('missing install assets fail404 while real browser navigation gets the public shell', async () => {
++  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'fieldnotes-static-'));
++  fs.writeFileSync(
++    path.join(folder, 'index.html'),
++    '<!doctype html><h1>Public shell</h1>'
++  );
++  const app = createApp({ staticRoot: folder }),
++    server = app.listen(0, '127.0.0.1');
++  await new Promise((resolve) => server.once('listening', resolve));
++  const origin = `http://127.0.0.1:${server.address().port}`;
++  try {
++    for (const resource of [
++      '/sw.js',
++      '/icon-512.png',
++      '/manifest.webmanifest',
++      '/assets/missing.js',
++      '/assets/extensionless'
++    ]) {
++      const response = await fetch(origin + resource, {
++        headers: { Accept: 'text/html' }
++      });
++      assert.equal(response.status, 404, resource);
++      assert.equal((await response.json()).error.code, 'not_found', resource);
++    }
++    const navigation = await fetch(origin + '/inspections/example', {
++      headers: { Accept: 'text/html' }
++    });
++    assert.equal(navigation.status, 200);
++    assert.match(await navigation.text(), /Public shell/);
++    const api = await fetch(origin + '/api');
++    assert.equal(api.status, 404);
++    assert.equal(api.headers.get('cache-control'), 'no-store');
++  } finally {
++    await new Promise((resolve) => server.close(resolve));
++    app.locals.close();
++    fs.rmSync(folder, { recursive: true, force: true });
++  }
++});

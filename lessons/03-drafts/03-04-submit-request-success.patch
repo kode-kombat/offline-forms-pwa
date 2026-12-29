@@ -1,0 +1,13 @@
+diff --git a/apps/react-web/src/main.jsx b/apps/react-web/src/main.jsx
+index 2e64daf..ed90c35 100644
+--- a/apps/react-web/src/main.jsx
++++ b/apps/react-web/src/main.jsx
+@@ -132,7 +132,7 @@ function App() {
+                   className="panel"
+                   onSubmit={(event) => {
+                     event.preventDefault();
+-                    engine.notify('Exercise: connect submit to local save.');
++                    run(() => engine.saveDraft());
+                   }}
+                 >
+                   <fieldset disabled={state.busy}>
