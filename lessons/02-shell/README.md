@@ -1,6 +1,6 @@
 # 02. Reopen the app offline
 
-[All lessons](../../README.md) · [Video and article](https://kodekombat.com/learn/pwa-offline-app-shell) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/02-shell-start...node-react/02-shell-end)
+[All lessons](../../README.md) · [Video and article](https://kodekombat.com/posts/pwa-offline-app-shell) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/02-shell-start-v0.1.0...node-react/02-shell-end-v0.1.3)
 
 ## Start here
 
