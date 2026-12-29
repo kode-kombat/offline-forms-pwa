@@ -1,31 +1,155 @@
-import React, {useEffect, useState} from 'react';
-import {createRoot} from 'react-dom/client';
+import React, { useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
 import './style.css';
 
-function App() {
-  const [connection,setConnection] = useState({state:'checking'});
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch('/api/health',{signal:controller.signal,cache:'no-store'})
-      .then(async response => {
-        if(!response.ok) throw new Error('The API did not answer successfully.');
-        const data = await response.json();
-        if(data.backend !== 'node-express' || data.contractVersion !== '1') throw new Error('Unexpected backend contract.');
-        setConnection({state:'connected',backend:data.backend});
-      })
-      .catch(error => {if(error.name !== 'AbortError') setConnection({state:'error'});});
-    return () => controller.abort();
-  },[]);
-  return <main>
-    <p className="eyebrow">FIELDNOTES / NODE + REACT</p>
-    <h1>Offline forms, built step by step.</h1>
-    <p className="intro">This is the working source foundation for the new coding tutorial. Authentication, saved forms and offline sync are the next implementation steps.</p>
-    <section aria-labelledby="connection-title">
-      <h2 id="connection-title">Backend connection</h2>
-      <p role="status">{connection.state === 'connected' ? 'Connected to the Node.js API.' : connection.state === 'error' ? 'Could not reach the Node.js API. Start the API and reload.' : 'Checking the Node.js API…'}</p>
-      <p>React renders this page. Its request to <code>/api/health</code> is answered by the separate Express server.</p>
-    </section>
-    <aside><strong>Foundation only</strong><p>No login, offline persistence or upload behaviour is claimed yet. This screen confirms that the two real applications communicate.</p></aside>
-  </main>;
+let csrfToken;
+async function api(route, body, retry = true) {
+  const response = await fetch('/api/' + route, {
+    method: body === undefined ? 'GET' : 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers:
+      body === undefined
+        ? {}
+        : { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const data = await response.json();
+  if (data.csrfToken) csrfToken = data.csrfToken;
+  if (!response.ok) {
+    if (data.error?.code === 'csrf' && retry) {
+      await api('session');
+      return api(route, body, false);
+    }
+    throw Error(data.error?.message || 'Request failed.');
+  }
+  return data;
 }
-createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);
+function App() {
+  const [user, setUser] = useState(null),
+    [ready, setReady] = useState(false),
+    [busy, setBusy] = useState(false),
+    [notice, setNotice] = useState(''),
+    [observed, setObserved] = useState(null);
+  async function checkSession() {
+    setNotice('Session restoration is not connected yet.');
+  }
+  async function run(task) {
+    setBusy(true);
+    setNotice('');
+    try {
+      await task();
+    } catch (error) {
+      setNotice(error.message || 'Could not reach the server.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    run(checkSession).finally(() => setReady(true));
+  }, []);
+  return (
+    <main>
+      <p className="eyebrow">FIELDNOTES / PART01 / NODE + REACT</p>
+      <h1>Keep your login after reload.</h1>
+      <p className="intro">
+        The browser sends its session cookie. The Node server checks the saved session
+        before trusting the request.
+      </p>
+      <div role="status">{notice}</div>
+      {!ready ? (
+        <p>Checking the server session…</p>
+      ) : user ? (
+        <section className="panel">
+          <h2>Signed in as {user.name}</h2>
+          <p>
+            Reload this page, then inspect the response below. A saved name in browser
+            storage cannot authorize a server request.
+          </p>
+          <button
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                setNotice('Logout handler is not connected yet.');
+              })
+            }
+          >
+            Sign out
+          </button>
+        </section>
+      ) : (
+        <form
+          className="panel"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = e.currentTarget,
+              data = new FormData(form);
+            run(async () => {
+              setNotice('Login handler is not connected yet.');
+            });
+          }}
+        >
+          <fieldset disabled={busy}>
+            <legend>Sign in</legend>
+            <label>
+              Username
+              <input name="username" autoComplete="username" required />
+            </label>
+            <label>
+              Password
+              <input
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+              />
+            </label>
+            <button type="submit">Sign in</button>
+          </fieldset>
+          <p className="hint">
+            Synthetic localhost fixture: Holmes / community-demo-2026
+          </p>
+        </form>
+      )}
+      <section className="panel result">
+        <h2>Inspect the actual server response</h2>
+        <div className="actions">
+          <button disabled={busy} onClick={() => run(checkSession)}>
+            Check session
+          </button>
+          <button
+            className="secondary"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                const response = await fetch('/api/lookups', {
+                  credentials: 'same-origin',
+                  cache: 'no-store'
+                });
+                setObserved({
+                  path: '/api/lookups',
+                  status: response.status,
+                  body: await response.json()
+                });
+              })
+            }
+          >
+            Check protected endpoint
+          </button>
+        </div>
+        <pre tabIndex="0" aria-label="Actual API response">
+          {observed ? JSON.stringify(observed, null, 2) : 'No response inspected yet.'}
+        </pre>
+        <p className="hint">
+          Cookie and CSRF values are omitted from this display. Protected data
+          returns401 after sign-out.
+        </p>
+      </section>
+      <aside>
+        This checkpoint teaches online session persistence. Offline forms, photo storage
+        and retry recovery are later features.
+      </aside>
+    </main>
+  );
+}
+createRoot(document.getElementById('root')).render(<App />);
