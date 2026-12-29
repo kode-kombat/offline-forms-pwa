@@ -1,6 +1,6 @@
 # 06. Queue submissions without duplicates
 
-[All lessons](../../README.md) · [Video and article](https://kodekombat.com/learn/pwa-durable-outbox-idempotency) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/06-outbox-start...node-react/06-outbox-end)
+[All lessons](../../README.md) · [Video and article](https://kodekombat.com/posts/pwa-durable-outbox-idempotency) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/06-outbox-start-v0.1.2...node-react/06-outbox-end-v0.1.2)
 
 ## Start here
 
