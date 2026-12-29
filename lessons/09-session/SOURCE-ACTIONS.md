@@ -1,25 +1,48 @@
-# Lesson 09: detailed coding notes
+# 09. Recover an expired session — file-by-file guide
 
-[Start here](README.md) for public-repository setup, ordered changes and final corrections. The scene notes below describe the recorded exercises; some intermediate states deliberately fail. The final step and finish branch contain the reviewed source.
+[Setup and ordered changes](README.md) · [Starter](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/09-session-start) · [Finished code](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/09-session-end-v0.1.2)
 
-# Part09 ordered source/action plan
+Start with this lesson’s README. Keep its numbered changes beside your editor. Each change links to a patch and a complete source checkpoint; do one change, inspect the browser, then continue. You do not need private recording tools, rehearsal diagnostics or any purchase.
 
-Start0698998/tag09-session-start-v0.1.0; endf0ad8c377c5689cb36b1d1af985b44a945e313c4/tag09-session-end-v0.1.0,50files. Exact technical3/final50/commit binding and fresh four-state/nine-browser-command replay pass. Teaching/producer/movie/article/deployment remain separate.
+The reviewed finish is `node-react/09-session-end-v0.1.2` at `63d84946ec75078f0f43fff42f4b79406c263d5a`. The immutable start is `node-react/09-session-start-v0.1.2`. Use the final correction step in the ordered guide even if an earlier exercise appears to work: intermediate exercise states deliberately contain bugs and can predate the navigation-safety correction.
 
-Only owned isolated VSCode editor/named terminals/pinned BrowserView. Actual saved typed edits and complete terminal exits, explicit cwd/Node22, preserve failed takes. Captions >=4s+.3s/word, opaque questions add six quiet seconds. Label supplied helpers, authored AI and separate temporary browser/SQLite fixtures. No screenshot polling or invented results.
+## What to implement and why
 
-01 finished native preview: exact end separate port, real login/shell/choices. Queue a valid original photo report while genuine network Offline. While still Offline, delete only the disposable native BrowserView fieldnotes.sid cookie using its actual CDP session. Then reconnect and verify real GETsession anonymity. Cookie removal precedes reconnect so the automatic sender cannot use the old valid cookie first. Observe the original queued row waiting for original-owner login, different dirty editor notes, wrong-password retention then actual original-owner UIlogin; automatic Sent/receipt without manualSend, same ID/photo and separate Notes preserved. Login may explicitly save dirty draft first; failed save would stop it. Hold each visible row/note/session status separately. No short-expiry claim in this native full-cookie-loss preview.
+### 1. Separate access expiry from session expiry
 
-02 complete bundle clone/start tag/new branch/nvm22/npmci/14API/separatebuild, all actually complete. Complete earlier features included. Start owned API and preserve ordinary54260. Define short-access permission vs longer session cookie, renewal/shared promise/one replay/original-owner resumption/CSRF before use.
+Open [`apps/node-api/src/app.mjs`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/09-session-end-v0.1.2/apps/node-api/src/app.mjs).
 
-03 supply complete03 helper state; full install, restart owned API because its server source changed, build/safe worker activation preservingIDB. Inspect default five-minute server accessUntil, thirty-day HttpOnly cookie/session, GETsession renewalAvailable and protected401access_expired, POSTrenew session/CSRF/origin checks and login/logout. Inspect one-instance renewal promise and owner verification; no local bearer/refresh credentials/public API cache. Two explicit omitted client calls are exercises, not final source.
+Read the protected-route authority check and renewal endpoint. A longer-lived session cookie can remain valid while a shorter access permission expires. Renewal still needs the existing session plus the server’s Origin and CSRF protections.
 
-04 nativeaboutblank, actual separate renew fixture with temporarySQLite accessUntil expired (long session retained), real builtReact, original photo. Negative has auth/no renewal/no report, exact assertion. Type guarded mayRenew + eligible expiry/session check, await sharedrenewal and return same request with retry=false, using full renewal-edit block/exact04. Keep CSRF/owner/lease/receipt checks; no new ID/payload. Build and repeat: one actual renewal, same original ID/one receipt/original image hash. Opaque question: does a cached name or renewalAvailable itself authorize upload? Read+sixquiet thenNo; protectedserver validatescurrent session/CSRF and originalaccount.
+### 2. Bound automatic renewal
 
-05 authoredAI completeprompt/weakanswer/followup explicitlynotlive. Actual relogin fixture deletes temporaryserver sessions, observes auth snapshot and different editor text, then actual original UIlogin.04 stillauth/no automaticreceipt. Type await resumeOriginalAuthRows(user.id) only inside verified authenticated entry, exact05end. Build/repeat: same original operation/form/photos Sent automatically withoutSend; different Notes remain. Inspect helper ownership/guardedtransactions/serverminimum/Pause and matching notice code recovery; explain successful login must resolve superseded authority/same-row hints while preserving other errors.
+Open [`packages/offline-core/engine.js`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/09-session-end-v0.1.2/packages/offline-core/engine.js).
 
-06 native finished paused workspace: persistPause, queue original, actual cookie deletion+anonymous preflight and manualSend to auth. Original UIlogin returns row to queued, correct verified/queued guidance, stillPause/zero automaticdelivery. Hold Pause, row and separate Notes individually; explicit manualSyncAll thenactualreceipt. Renewed cookie identity different from localowner is rejected in provided actual tests, not a claimed native action. Two-view/logout/dirtyquota cases automated next.
+Share one renewal operation for concurrent requests, then replay the same request once. Do not create an unlimited renew/retry loop. If the server session is gone, surface a sign-in requirement while retaining the immutable local submission.
 
-07 actual16API/3math and nine browser commands. Session: seven main scenario records/view390/1440 plus nine separate390 groups (notice4/security5). Run/fresh-read all paths; inherited eightcommands also complete0. Cover real expiry/revocation, one-instance/concurrent-view renewal, logout heldrenewal, wrongowner/password, renewal503minimum, paused login, dirtyquota gating and unrelated-warning preservation. State local/viewport/fixture limits.
+### 3. Resume only the original owner’s rows
 
-08 full start/endGitdiff +stagedexact50files; freshbundleclone/endtag/fullnpmci/16API/separatebuild actuallycomplete. Opaque question: long session missing but an offline form is saved; what happens? Read+sixquiet thenOriginal-ownerlogin, preserve unchanged snapshot, resume whenautomaticenabled/honorPause, onlyvalidlocalreceiptmeansSent. Next10actualchosen Node/storage/HTTPS path, not oldPythonlab. Publicsourcecomplete; othereditions/onecollectionunfinished, no price/narration/publication/ownerapproval.
+Open [`packages/offline-core/engine.js`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/09-session-end-v0.1.2/packages/offline-core/engine.js).
+
+After a verified sign-in, resumeOriginalAuthRows makes that account’s eligible auth-stopped rows available again. Preserve their IDs, contents, receipts/history and the user’s Pause setting. Signing into a different account must not send another account’s queued forms.
+
+## Check the result before continuing
+
+Use the supplied session test fixtures for short-access expiry and lost sessions. Verify bounded renewal, then original-owner sign-in resumption when renewal is unavailable. Existing local photos and queue IDs must be retained.
+
+From the finished checkpoint, run:
+
+```sh
+npm ci
+npm test
+npm run build
+npx playwright install chrome
+npm run test:browser:session
+npm run test:browser:navigation
+```
+
+Run browser fixtures sequentially after stopping your manual demo. The fixtures use their own test data and servers. HTTPS tests have the additional prerequisites explained in DEPLOYMENT.md; they are not a replacement for a real production deployment.
+
+## Read the code without keeping up with typing
+
+Open [FEATURE.patch](FEATURE.patch) for the entire lesson, or one numbered patch from the setup guide for a smaller change. The complete-file links show the surrounding imports, functions and event handlers. Keep your edits on your own branch, and use a separate worktree if you want to inspect a different checkpoint without disturbing them.
