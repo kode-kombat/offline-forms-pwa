@@ -118,7 +118,7 @@ npm run build
 SEED_DEMO=1 SERVE_WEB=1 npm run start:api
 ```
 
-Stop your development servers first. Open http://127.0.0.1:54260. Part 1 proves online session persistence; offline reopening begins with Part 2. Read the feature-specific test commands in `docs/APP-README.md`. Tests that need a browser also need `npx playwright install chromium` and must be run one at a time because fixtures use fixed local ports.
+Stop your development servers first. Open http://127.0.0.1:54260. Part 1 proves online session persistence; offline reopening begins with Part 2. Read the feature-specific test commands in `docs/APP-README.md`. Tests that need a browser also need `npx playwright install chrome` and must be run one at a time because fixtures use fixed local ports.
 
 The full [FEATURE.patch](FEATURE.patch) shows every source change from the original starter to the original reviewed finish. Original filmed refs are preserved as `node-react/02-shell-start-v0.1.0` and `node-react/02-shell-end-v0.1.3`. The friendly start/end branches add these guides and a repository README; application source stays byte-identical to the selected tutorial checkpoints.
 
