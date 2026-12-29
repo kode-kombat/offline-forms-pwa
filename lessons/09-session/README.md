@@ -1,6 +1,6 @@
 # 09. Recover an expired session
 
-[All lessons](../../README.md) · [Video and article](https://kodekombat.com/learn/pwa-expired-session-sync-recovery) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/09-session-start...node-react/09-session-end)
+[All lessons](../../README.md) · [Video and article](https://kodekombat.com/posts/pwa-expired-session-sync-recovery) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/09-session-start-v0.1.2...node-react/09-session-end-v0.1.2)
 
 ## Start here
 
