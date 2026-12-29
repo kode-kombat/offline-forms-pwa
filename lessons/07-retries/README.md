@@ -1,6 +1,6 @@
 # 07. Persist automatic retries
 
-[All lessons](../../README.md) · [Video and article](https://kodekombat.com/learn/pwa-persistent-automatic-retries) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/07-retries-start...node-react/07-retries-end)
+[All lessons](../../README.md) · [Video and article](https://kodekombat.com/posts/pwa-persistent-automatic-retries) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/07-retries-start-v0.1.2...node-react/07-retries-end-v0.1.2)
 
 ## Start here
 
