@@ -1,22 +1,45 @@
-# Lesson 02: detailed coding notes
+# 02. Reopen the app offline — file-by-file guide
 
-[Start here](README.md) for public-repository setup, ordered changes and final corrections. The scene notes below describe the recorded exercises; some intermediate states deliberately fail. The final step and finish branch contain the reviewed source.
+[Setup and ordered changes](README.md) · [Starter](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/02-shell-start) · [Finished code](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/02-shell-end-v0.1.3)
 
-# Part02 — reproducible source and capture actions
+Start with this lesson’s README. Keep its numbered changes beside your editor. Each change links to a patch and a complete source checkpoint; do one change, inspect the browser, then continue. You do not need private recording tools, rehearsal diagnostics or any purchase.
 
-Use checkpoints.json for exact commits and per-file digests. The supplied source/end tree is the complete reviewed Node/React Part02 implementation. stages.json contains seven ordered, buildable states; intermediate exercises are deliberately incomplete and must never be called finished.
+The reviewed finish is `node-react/02-shell-end-v0.1.3` at `2bd6c739de4a18a5ce693dfd04917a1516f4de3e`. The immutable start is `node-react/02-shell-start-v0.1.0`. Use the final correction step in the ordered guide even if an earlier exercise appears to work: intermediate exercise states deliberately contain bugs and can predate the navigation-safety correction.
 
-1. Clone source/offline-forms-kit.bundle, select node-react/02-shell-start-v0.1.0, create lesson-02-work. Run Node22.19/npm ci/npm test/build and the real Node-served starter. Keep the generated .local secret/database. Use only this new synthetic fixture when clearing caches or changing network conditions.
-2. From04-build-scaffold copy public/manifest.webmanifest, the provided192/512 icons, index.html and the supplied Vite plugin scaffold. Label these copies as provided boilerplate; inspect the manifest and build's current asset list/hash. The existing explicit proxy remains intact.
-3. In the scaffold's emitted worker template, replace the explicit exercise comment with the exact install, activation and fetch handler text from05-worker-handlers/apps/react-web/vite.config.js. Type each handler at a readable pace. Use editor wrapping or a genuine source-pane close-up for the longer template lines. Inspect the actual generated dist/sw.js after a build; it is output, not a hand-edited source file.
-4. From06-registration-exercise copy main.jsx and offline-shell.jsx as labeled UI/lifecycle boilerplate. That component intentionally rejects registration with a named exercise error. Replace the exact Promise.reject exercise expression with navigator.serviceWorker.register('/sw.js', {updateViaCache:'none'}) from06-registration-complete. Existing lifecycle watchers remain attached. The exercise main.jsx retains the old error expression; type the offline-aware error message from06-registration-complete rather than claiming it was typed after copying an already-complete main file. This is a real source edit, not simulated typing.
-5. Build and serve via Node, wait for readiness, then emulate offline/reload and verify real API failure. Restore online and prove server session checking and sign-out401. Recording network emulation is explicitly labeled; learner instructions point to their browser Network Offline control. Never manufacture an HTTP status for a failed network request.
-6. Copy apps/node-api/test/static.test.mjs from07-static-resource-guard into the still-old server source. npm test must now fail because a missing resource is returned as HTML200. Record the actual failing assertion and inspect the real response, then type the guarded fallback and exact/api no-store correction from07-static-resource-guard/apps/node-api/src/app.mjs. Run the actual seven API tests again; all must pass. Restart only this built API process after server-module edits; keep the same .local data and secret.
-7. Copy the supplied browser proof, final package/lock and documentation from08-end, explicitly labeling the Playwright dependency as test tooling. npm ci installs the locked state. npm run test:browser executes the real browser journeys in isolated origins/temporary databases. Its update sequence must not be described as a manually filmed tab action if only the terminal-driven test is shown.
-8. Compare actual source to node-react/02-shell-start-v0.1.0, then require an empty successful comparison against node-react/02-shell-end-v0.1.3. The final source tree must match every tracked file in source/end. Generated local data, fixture captures and node_modules stay excluded.
+## What to implement and why
 
-Authored AI exercise is the existing overly broad HTML fallback plus its real failing regression test. It is not a live-model response. The supplied weak suggestion and targeted follow-up are described in script.md; actual test execution decides the result.
+### 1. Serve only the public offline shell
 
-Ordinary ports are API54260/Vite54261. If capture uses alternate isolated ports, display the alternate command and include its override in recording-tools. The service-worker demonstration uses the built API origin; Vite's development page is not the offline proof. Stop/restart only the owned fixture processes. A separate completed preview is clearly labeled before returning to the fresh starter.
+Open [`apps/node-api/src/app.mjs`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/02-shell-end-v0.1.3/apps/node-api/src/app.mjs).
 
-Archive instructions must include both start and complete end, exact dependencies, runtime setup and tests. No invented public URL, account data, voice generation, YouTube upload or product publication is part of these actions.
+Keep authenticated API responses out of the public shell cache. Read the worker install, activation and fetch handlers separately. A missing install asset must return 404; an HTML navigation fallback must not make a missing icon appear to be a valid cached image.
+
+### 2. Register the worker and show real readiness
+
+Open [`apps/react-web/src/offline-shell.jsx`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/02-shell-end-v0.1.3/apps/react-web/src/offline-shell.jsx).
+
+Connect registration to an actual readiness message. A worker that is merely registered has not necessarily completed its installation or taken control. Reload while online, wait for the ready state, then switch the browser offline and reload the same built-app URL.
+
+### 3. Describe the installable application
+
+Open [`apps/react-web/public/manifest.webmanifest`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/02-shell-end-v0.1.3/apps/react-web/public/manifest.webmanifest).
+
+Inspect the manifest and its icon paths alongside the public assets. Keep these files public and independent of login. Offline reopening means the shell loads; it does not grant access to protected server data or implement saved form drafts yet.
+
+## Check the result before continuing
+
+Use the built app. Wait for offline readiness, switch the browser offline, then reload the same URL. Also request a missing static image while online and confirm it is a 404, not an HTML success.
+
+From the finished checkpoint, run:
+
+```sh
+npm ci
+npm test
+npm run build
+```
+
+Run browser fixtures sequentially after stopping your manual demo. The fixtures use their own test data and servers. HTTPS tests have the additional prerequisites explained in DEPLOYMENT.md; they are not a replacement for a real production deployment.
+
+## Read the code without keeping up with typing
+
+Open [FEATURE.patch](FEATURE.patch) for the entire lesson, or one numbered patch from the setup guide for a smaller change. The complete-file links show the surrounding imports, functions and event handlers. Keep your edits on your own branch, and use a separate worktree if you want to inspect a different checkpoint without disturbing them.
