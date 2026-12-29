@@ -394,7 +394,7 @@ export class Fieldnotes {
           savedAt: Date.now(),
           downloadId: crypto.randomUUID()
         };
-        // Exercise: commit accepted lists before reporting offline readiness.
+        await putReferenceSet(ownerId, value);
         if (this.snapshot.user?.id !== ownerId) return;
         this.set({
           references: value,
