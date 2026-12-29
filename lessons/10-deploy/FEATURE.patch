@@ -1,0 +1,1706 @@
+diff --git a/DEPLOYMENT.md b/DEPLOYMENT.md
+new file mode 100644
+index 0000000..0c15747
+--- /dev/null
++++ b/DEPLOYMENT.md
+@@ -0,0 +1,122 @@
++# Run, restart and recover the Node/React PWA
++
++This edition is a single Node22.19 process, Express5, built React/Vite and a private persistent SQLite database. It includes every previous feature. The temporary HTTPS lab uses the official `cloudflared` CLI without account login, a domain purchase or a paid service. It is a real HTTPS test path, not durable production hosting.
++
++Use synthetic work in the temporary lab. Its hostname changes with a new tunnel. Browser drafts, photos, queue and service-worker storage belong to their original origin: a new hostname does not automatically gain the previous hostname's local data. Choose your stable production origin before collecting real work.
++
++## Complete local prerequisite
++
++```sh
++nvm use
++npm ci
++npm test
++npm run test:scheduler
++npm run build
++SEED_DEMO=1 SERVE_WEB=1 npm run start:api
++```
++
++The ordinary localhost fixture is Holmes / community-demo-2026 at http://127.0.0.1:54260. It is disposable. Production mode refuses demo seeding and test mode. Stop only your own foreground process with Ctrl+C; preserve useful data and other running services.
++
++## Actual temporary HTTPS lab
++
++Install the official cloudflared CLI for your platform using its publisher's instructions. This project does not download executables or initiate account login.
++
++```sh
++npm run demo:https
++```
++
++If the CLI is outside PATH:
++
++```sh
++CLOUDFLARED_BINARY=/absolute/path/to/cloudflared npm run demo:https
++```
++
++If you already have an actual HTTPS reverse proxy pointing to an otherwise unused local port, reuse it explicitly instead of allocating another temporary hostname:
++
++```sh
++HTTPS_LAB_ORIGIN=https://your-existing-test-host.example \
++HTTPS_LAB_PORT=54312 npm run demo:https
++```
++
++Use the real canonical origin and configured loopback upstream port. The lab starts only its own Node process on that unused port; it does not configure or stop your existing proxy. The same variables work with `npm run test:deployment:https`. This is useful when your network delays new temporary DNS records. The example hostname is a placeholder. A timed-out new hostname remains a failed startup; the helper does not change system DNS, route to an invented address or bypass certificate errors.
++
++In the default mode, the controller builds React, creates a new private `.local/https-lab-*` directory, provisions one synthetic Learner account with a unique random password, obtains a temporary HTTPS hostname, then starts only its own loopback Node process. It waits for actual public DNS/HTTPS health before announcing readiness. Read your private password file locally; never include it in source, screenshots or published assets. The UI does not advertise shared localhost credentials on the public hostname. The terminal names the URL and private password-file path, not the password.
++
++Open that URL in Chrome. Download reference lists while connected and wait for offline readiness. Choose Hall → Kitchen → Lighting, attach a synthetic photo, go Offline and explicitly queue a snapshot. Save different editor Notes. Reload while Offline, reconnect and wait for the original receipt. Confirm the original photo and separate Notes rather than assuming a status badge is proof.
++
++Ctrl+C stops the lab's owned Node/tunnel children. Private local data is retained. Quick Tunnels are temporary testing/development infrastructure with no uptime guarantee; Internet/DNS/edge failures are real failures, not permission to disable TLS checks. Never expose the shared demo accounts. Do not use the temporary origin as an indefinite collection service.
++
++## Execute the HTTPS/restart/recovery journey
++
++```sh
++npm run test:deployment:https
++```
++
++This explicitly starts a temporary public service containing only a fresh synthetic account and fixture data. It uses actual trusted TLS without certificate-error bypass. It checks secure HttpOnly cookies, a protected login, offline photo/reload/reconnection, a real Node process restart, then verified recovery into a fresh private directory with the original database and session secret. The same browser cookie must still authenticate; the original report/image and separate local Notes must survive. Screenshots and result JSON are in the retained lab's private `proof` directory. The controller stops its own processes on completion. This is bounded Chrome verification, not physical-phone/Safari or uninterrupted-background execution certification.
++
++`npm run test:lab:lifecycle` additionally checks actual owned-process cleanup on Ctrl+C/SIGINT and SIGTERM during tunnel allocation, DNS waiting and callback checks. These use labeled local process/DNS-readiness fixtures, not fake TLS evidence. They verify the parent exits, its Node/tunnel children exit, registered check cleanup runs, and an unrelated local service remains available.
++
++Run the inherited API, scheduler and browser commands too. A build and a healthy shell alone do not establish working offline data or successful recovery.
++
++## A persistent deployment needs a stable origin and private storage
++
++Use Node22.19, a persistent writable filesystem for this one-process SQLite design, a stable HTTPS origin, an actual process supervisor and a local TLS reverse proxy. This is not an ephemeral/serverless filesystem or a horizontally scaled multi-writer database recipe. Provisioning a real server/domain and its operational monitoring is separate from the temporary lab.
++
++The implemented runtime refuses noncanonical/non-HTTPS origins, relative or in-memory production database paths, non-loopback listening, broad proxy trust, missing/short/default session secrets, shared demo seeding, test mode, missing built files and a database directory readable by other users. The API requires its canonical HTTPS host for private routes. Health is a deliberately nonsecret readiness response.
++
++Only the loopback reverse proxy is trusted. The actual proxy must set the correct Host and overwrite forwarding headers. Exposing the Node listener directly or trusting arbitrary upstream headers breaks that deployment boundary. Secure cookies depend on the real HTTPS/proxy path, not merely setting an environment variable.
++
++For your own stable HTTPS service, prepare a dedicated private directory and secret/password files without printing their values:
++
++```sh
++node --input-type=module -e "import fs from 'node:fs'; import {randomBytes} from 'node:crypto'; process.umask(0o077); fs.mkdirSync('.local/private/data',{recursive:true,mode:0o700}); for(const name of ['session-secret','password']) fs.writeFileSync('.local/private/'+name,randomBytes(48).toString('base64url')+'\n',{flag:'wx',mode:0o600});"
++node apps/node-api/scripts/create-user.mjs "$PWD/.local/private/data/fieldnotes.sqlite3" Learner "$PWD/.local/private/password"
++```
++
++Read the generated password privately and manage it as an account credential. Provisioning refuses to replace an existing username. It uses the existing established password hashing implementation. Neither password nor session secret belongs in a command argument, Git, a public web directory or a tutorial screenshot. Store the session secret outside disposable build directories and supply the same value after restart.
++
++A configuration example for an already configured stable proxy/host is:
++
++```sh
++NODE_ENV=production \
++APP_ORIGIN=https://forms.example.com \
++DATABASE_PATH="$PWD/.local/private/data/fieldnotes.sqlite3" \
++SESSION_SECRET_FILE="$PWD/.local/private/session-secret" \
++HOST=127.0.0.1 TRUST_PROXY=loopback SERVE_WEB=1 \
++npm run start:api
++```
++
++`forms.example.com` is a placeholder, not a provisioned host. Configure the actual TLS proxy and supervisor for your server; keep this process's host, origin, data path and secret consistent. The temporary lab executes these runtime boundaries against its actual assigned HTTPS hostname rather than claiming that the example host exists.
++
++## Back up an online database with its session secret
++
++Use the SQLite online backup API, not a raw copy of one database file while WAL writes are active. Pick a NEW destination directory whose parent already exists:
++
++```sh
++node apps/node-api/scripts/recovery.mjs backup \
++  "$PWD/.local/private/data/fieldnotes.sqlite3" \
++  "$PWD/.local/private/snapshot-01" \
++  "$PWD/.local/private/session-secret"
++```
++
++The tool creates a private directory, backs up the live database, checks SQLite integrity/foreign keys, and records file digests and row counts. The private snapshot contains users/password verifiers, session data, reports and photos, plus the stable session secret. Protect and back up the whole directory outside public/source assets. An unencrypted private snapshot is sensitive; use your established encrypted backup system for external storage. No backup encryption scheme is implemented here.
++
++## Restore into a NEW directory, then switch configuration
++
++```sh
++node apps/node-api/scripts/recovery.mjs restore \
++  "$PWD/.local/private/snapshot-01" \
++  "$PWD/.local/private/restored-01"
++```
++
++The tool refuses an existing destination, validates the manifest, digests, database integrity and row counts, and copies into the new private directory. It never overwrites the existing deployment database. A failure retains its new partial directory for inspection; do not start that partial state.
++
++Stop your owned Node process before switching its configuration. Keep the same stable origin and use BOTH `restored-01/fieldnotes.sqlite3` and `restored-01/session-secret`. Existing unexpired server sessions can then remain valid. A different secret invalidates cookies; expired or revoked sessions still require the original account to sign in. Restoring an older backup also restores its older session rows: a logout or revocation after the backup can be undone. For an incident recovery, invalidate restored sessions and rotate the secret before starting, following your account recovery policy. Review the chosen snapshot and recovery scope carefully; the default tool reproduces the snapshot rather than guessing that policy.
++
++Server recovery is not a backup of unsent browser drafts/photos. Those remain in the device's original-origin IndexedDB. Receipt delivery remains duplicate-safe through the original owner/operation ID; Sent still requires a valid receipt committed locally. Phones may suspend closed pages; retry timing is opportunistic.
++
++## References
++
++- [Express reverse proxy configuration](https://expressjs.com/en/guide/behind-proxies/)
++- [better-sqlite3 online backup API](https://github.com/WiseLibs/better-sqlite3/blob/master/docs/api.md#backupdestination-options---promise)
++- [Cloudflare Quick Tunnel scope and limitations](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+diff --git a/README.md b/README.md
+index 8fdfb18..1e59914 100644
+--- a/README.md
++++ b/README.md
+@@ -1,25 +1,21 @@
+-> Corrected checkpoint: `node-react/10-deploy-start-v0.1.2`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
++> Corrected checkpoint: `node-react/10-deploy-end-v0.1.2`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
+ 
+-# Part09 — Renew server access and resume the original queue
++# Part10 — Run, restart and recover the Node/React PWA
+ 
+-Node22.19/Express5 + React19/Vite8. Complete prerequisite is reviewed08 source0698998. This checkpoint uses the established server-side session/HttpOnly cookie with a short server-checked access window (five minutes by default), CSRF-protected session renewal and original-owner auth-row resumption. It does not store bearer or refresh credentials in JavaScript, IndexedDB or the public worker. Sixteen API tests and seven authority/relogin browser scenario records per390/1440 pass locally; inherited checks and bounded independent technical review pass after resolving stale recovery guidance. Nine additional focused390px notice/security groups ship as portable regressions. Final source delivery, teaching and media remain separate. Source delivery/teaching/media/hosting/other editions remain incomplete.
++Complete Node22.19/Express5 + React19/Vite8 source includes earlier login, offline shell, local text/photo drafts, protected dependent lists, immutable outbox, retries, manual dashboard and session recovery. Previous episodes and purchases are optional. One original local account; account switching belongs to the same planned collection and remains separate implementation work.
+ 
+-If short access expires while the longer30day server session still exists, the client requests one shared renewal and replays a protected request at most once. The server independently checks its stored session and the existing CSRF/origin protections. A missing, revoked or expired server session requires login. This is cookie-session access renewal, not an OAuth refresh-token tutorial. Device times/local account labels never authorize uploads.
+-
+-Original-owner login or verified renewed-session entry moves only that owner's auth snapshots back to eligible queued state without changing operation ID/form/photo bytes. Automatic delivery resumes when enabled; a persisted Pause remains paused until explicit Resume/Send/Sync all. Another cookie identity cannot adopt the local workspace. Failed login and failed dirty saves retain the queue and editor text. A transient renewal503 retains its server minimum and unconfirmed original operation.
++Read [DEPLOYMENT.md](DEPLOYMENT.md) for executable local and actual temporary HTTPS setup, private account provisioning, runtime boundaries and non-overwriting online SQLite/session-secret recovery. `npm run demo:https` starts only its owned temporary synthetic service; `npm run test:deployment:https` verifies actual trusted TLS, offline photo data, process restart and fresh-directory recovery. Default new-tunnel mode needs the official cloudflared CLI and Internet access. An existing configured HTTPS proxy can be reused without that CLI. A temporary hostname is not production hosting; local browser data does not transfer automatically to a new origin.
+ 
+ ```sh
+ nvm use
+ npm ci
+ npm test
+ npm run test:scheduler
+-npm run test:browser:sync
+-npm run test:browser:session
+ npm run build
+ SEED_DEMO=1 SERVE_WEB=1 npm run start:api
+ ```
+ 
+-Open http://127.0.0.1:54260 or set a separate available PORT. Synthetic localhost Holmes / community-demo-2026 is a disposable fixture; never seed these credentials publicly. Full workspace npm ci is required. Normal server passes no transport-failure hook. Earlier auth, public offline shell, text/photo drafts and protected dependent references are included; no previous videos or purchase required.
++Ordinary localhost is http://127.0.0.1:54260; fictional Holmes / community-demo-2026 is disposable localhost-only data. Never seed that password publicly. Production mode refuses it. The complete Node/React implementation is included here; alternative backend/frontend editions and multiple-account collection work remain unfinished.
+ 
+ Download lists while connected, wait for public offline readiness, fill a valid title/location/room/category and optionally attach original test image bytes. Queue explicitly freezes that accepted draft revision/operation ID and opens a separate editor. Saving a draft alone does not queue or send it.
+ 
+diff --git a/apps/node-api/scripts/create-user.mjs b/apps/node-api/scripts/create-user.mjs
+new file mode 100644
+index 0000000..4c25e7e
+--- /dev/null
++++ b/apps/node-api/scripts/create-user.mjs
+@@ -0,0 +1,24 @@
++import fs from 'node:fs';
++import path from 'node:path';
++import { openDatabase, createUser } from '../src/database.mjs';
++const [database, username, passwordFile] = process.argv.slice(2);
++if (!database || !path.isAbsolute(database) || !username || !passwordFile)
++  throw Error(
++    'Usage: node apps/node-api/scripts/create-user.mjs /absolute/private/db.sqlite3 Username /private/password-file'
++  );
++process.umask(0o077);
++const stat = fs.statSync(passwordFile);
++if (!stat.isFile() || stat.mode & 0o077)
++  throw Error('Password file must have mode0600.');
++fs.mkdirSync(path.dirname(database), { recursive: true, mode: 0o700 });
++if (fs.statSync(path.dirname(database)).mode & 0o077)
++  throw Error('Use a dedicated mode0700 database directory.');
++const db = openDatabase(database);
++try {
++  createUser(db, username, fs.readFileSync(passwordFile, 'utf8').replace(/\r?\n$/, ''));
++  console.log(
++    'Created account without replacing any existing account. Password was not printed.'
++  );
++} finally {
++  db.close();
++}
+diff --git a/apps/node-api/scripts/recovery.mjs b/apps/node-api/scripts/recovery.mjs
+new file mode 100644
+index 0000000..bee03cd
+--- /dev/null
++++ b/apps/node-api/scripts/recovery.mjs
+@@ -0,0 +1,125 @@
++import fs from 'node:fs';
++import path from 'node:path';
++import { createHash } from 'node:crypto';
++import Database from 'better-sqlite3';
++const [mode, source, target, secretFile] = process.argv.slice(2);
++async function hashFile(file) {
++  const digest = createHash('sha256');
++  for await (const chunk of fs.createReadStream(file)) digest.update(chunk);
++  return digest.digest('hex');
++}
++const checkPrivate = (file) => {
++  const st = fs.statSync(file);
++  if (!st.isFile() || st.mode & 0o077)
++    throw Error('Recovery inputs must be private mode0600 files.');
++};
++const privateFile = (file) => {
++  const st = fs.statSync(file);
++  if (!st.isFile() || st.mode & 0o077)
++    throw Error('Recovery inputs must be private mode0600 files.');
++  return fs.readFileSync(file);
++};
++function validate(database) {
++  const db = new Database(database, { readonly: true, fileMustExist: true });
++  try {
++    if (
++      db.pragma('integrity_check', { simple: true }) !== 'ok' ||
++      db.pragma('foreign_key_check').length
++    )
++      throw Error('SQLite recovery integrity check failed.');
++    return Object.fromEntries(
++      ['users', 'sessions', 'reports', 'attachments'].map((name) => [
++        name,
++        db.prepare('SELECT COUNT(*) AS n FROM ' + name).get().n
++      ])
++    );
++  } finally {
++    db.close();
++  }
++}
++if (
++  !['backup', 'restore'].includes(mode) ||
++  !path.isAbsolute(source || '') ||
++  !path.isAbsolute(target || '')
++)
++  throw Error(
++    'Usage: recovery.mjs backup /private/db /new/snapshot /private/secret OR restore /private/snapshot /new/data-directory'
++  );
++process.umask(0o077);
++// Fail before reading/copying data if the destination exists. No destructive restore mode.
++fs.mkdirSync(target, { mode: 0o700, recursive: false });
++let success = false;
++try {
++  if (mode === 'backup') {
++    if (!secretFile)
++      throw Error('Backup also requires the stable private session-secret file.');
++    checkPrivate(source);
++    const secret = privateFile(secretFile);
++    if (secret.toString('utf8').trim().length < 32)
++      throw Error('Invalid session secret.');
++    const db = new Database(source, { readonly: true, fileMustExist: true });
++    try {
++      await db.backup(path.join(target, 'fieldnotes.sqlite3'));
++    } finally {
++      db.close();
++    }
++    fs.chmodSync(path.join(target, 'fieldnotes.sqlite3'), 0o600);
++    fs.writeFileSync(path.join(target, 'session-secret'), secret, {
++      flag: 'wx',
++      mode: 0o600
++    });
++    const counts = validate(path.join(target, 'fieldnotes.sqlite3'));
++    const files = {};
++    for (const name of ['fieldnotes.sqlite3', 'session-secret'])
++      files[name] = await hashFile(path.join(target, name));
++    fs.writeFileSync(
++      path.join(target, 'manifest.json'),
++      JSON.stringify(
++        { version: 1, createdAt: new Date().toISOString(), counts, files },
++        null,
++        2
++      ) + '\n',
++      { flag: 'wx', mode: 0o600 }
++    );
++    console.log(
++      'Verified private online SQLite snapshot and stable session secret. Store this whole directory securely, outside source/public assets.'
++    );
++  } else {
++    const manifest = JSON.parse(privateFile(path.join(source, 'manifest.json')));
++    if (
++      manifest.version !== 1 ||
++      Object.keys(manifest.files).sort().join(',') !==
++        'fieldnotes.sqlite3,session-secret'
++    )
++      throw Error('Unknown recovery manifest.');
++    for (const name of ['fieldnotes.sqlite3', 'session-secret']) {
++      checkPrivate(path.join(source, name));
++      if ((await hashFile(path.join(source, name))) !== manifest.files[name])
++        throw Error('Recovery digest mismatch.');
++    }
++    const counts = validate(path.join(source, 'fieldnotes.sqlite3'));
++    for (const name of ['users', 'sessions', 'reports', 'attachments'])
++      if (counts[name] !== manifest.counts[name])
++        throw Error('Recovery row counts differ.');
++    for (const name of ['fieldnotes.sqlite3', 'session-secret']) {
++      fs.copyFileSync(
++        path.join(source, name),
++        path.join(target, name),
++        fs.constants.COPYFILE_EXCL
++      );
++      fs.chmodSync(path.join(target, name), 0o600);
++      if ((await hashFile(path.join(target, name))) !== manifest.files[name])
++        throw Error('Restored file digest mismatch.');
++    }
++    validate(path.join(target, 'fieldnotes.sqlite3'));
++    console.log(
++      'Verified recovery into a NEW private directory. Configure both restored database and restored secret; existing data was not overwritten.'
++    );
++  }
++  success = true;
++} finally {
++  if (!success)
++    console.error(
++      'Recovery did not complete. The new partial directory is retained privately for inspection; do not start it.'
++    );
++}
+diff --git a/apps/node-api/src/app.mjs b/apps/node-api/src/app.mjs
+index 5ff576e..b5831e3 100644
+--- a/apps/node-api/src/app.mjs
++++ b/apps/node-api/src/app.mjs
+@@ -25,6 +25,20 @@ export function createApp(options = {}) {
+     accessDurationMs > 86400000
+   )
+     throw Error('Access duration must be between1ms and one day.');
++  if (production) {
++    let canonical;
++    try {
++      canonical = new URL(options.origin);
++    } catch {
++      throw Error('Production requires canonical HTTPS APP_ORIGIN.');
++    }
++    if (canonical.protocol !== 'https:' || canonical.origin !== options.origin)
++      throw Error('Production requires canonical HTTPS APP_ORIGIN.');
++    if (demo || options.testMode)
++      throw Error('Production must not seed demo accounts or enable test mode.');
++    if (trustProxy !== 'loopback')
++      throw Error('Production recipe requires a trusted loopback reverse proxy.');
++  }
+   const db = openDatabase(database);
+   if (demo) seedDemo(db);
+   const store = new SQLiteSessions(db),
+@@ -35,7 +49,7 @@ export function createApp(options = {}) {
+     db.close();
+   };
+   app.disable('x-powered-by');
+-  if (trustProxy) app.set('trust proxy', 1);
++  if (trustProxy) app.set('trust proxy', trustProxy === 'loopback' ? 'loopback' : 1);
+   app.use((req, res, next) => {
+     res.set('X-Content-Type-Options', 'nosniff');
+     if (req.path === '/api' || req.path.startsWith('/api/'))
+@@ -67,6 +81,18 @@ export function createApp(options = {}) {
+         .json({ error: { code: 'method', message: 'Method not allowed.' } });
+     next();
+   });
++  app.use((req, res, next) => {
++    if (production && (!req.secure || req.get('host') !== new URL(options.origin).host))
++      return res
++        .status(403)
++        .json({
++          error: {
++            code: 'https_origin',
++            message: 'Use this application’s canonical HTTPS origin.'
++          }
++        });
++    next();
++  });
+   const smallJSON = express.json({ limit: '16kb' });
+   app.use('/api', (req, res, next) =>
+     req.path === '/submissions' ? next() : smallJSON(req, res, next)
+@@ -146,11 +172,9 @@ export function createApp(options = {}) {
+   // There is no bearer/refresh credential stored in browser JavaScript or public cache.
+   app.post('/api/renew', async (req, res) => {
+     if (!req.session.user)
+-      return res
+-        .status(401)
+-        .json({
+-          error: { code: 'auth', message: 'Sign in again to renew server access.' }
+-        });
++      return res.status(401).json({
++        error: { code: 'auth', message: 'Sign in again to renew server access.' }
++      });
+     req.session.accessUntil = Date.now() + accessDurationMs;
+     const csrfToken = generateToken(req);
+     await new Promise((resolve, reject) =>
+@@ -172,23 +196,19 @@ export function createApp(options = {}) {
+   });
+   app.use('/api', (req, res, next) => {
+     if (!req.session.user)
+-      return res
+-        .status(401)
+-        .json({
+-          error: {
+-            code: 'auth',
+-            message: 'Sign in before accessing saved reports and choices.'
+-          }
+-        });
++      return res.status(401).json({
++        error: {
++          code: 'auth',
++          message: 'Sign in before accessing saved reports and choices.'
++        }
++      });
+     if (!currentAccess(req))
+-      return res
+-        .status(401)
+-        .json({
+-          error: {
+-            code: 'access_expired',
+-            message: 'Short server access expired. Renew this session or sign in again.'
+-          }
+-        });
++      return res.status(401).json({
++        error: {
++          code: 'access_expired',
++          message: 'Short server access expired. Renew this session or sign in again.'
++        }
++      });
+     next();
+   });
+   app.get('/api/lookups', (req, res) => {
+diff --git a/apps/node-api/src/config.mjs b/apps/node-api/src/config.mjs
+new file mode 100644
+index 0000000..5e5bd07
+--- /dev/null
++++ b/apps/node-api/src/config.mjs
+@@ -0,0 +1,66 @@
++import fs from 'node:fs';
++import path from 'node:path';
++
++export function runtimeConfig(env = process.env, root = process.cwd()) {
++  const production = env.NODE_ENV === 'production';
++  const port = Number(env.PORT || 54260);
++  if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid PORT');
++  const host = env.HOST || '127.0.0.1';
++  const database = env.DATABASE_PATH || path.join(root, '.local/fieldnotes.sqlite3');
++  const staticRoot =
++    env.SERVE_WEB === '1'
++      ? path.resolve(env.WEB_DIST || path.join(root, 'apps/react-web/dist'))
++      : null;
++  let origin = env.APP_ORIGIN;
++  let secret = env.SESSION_SECRET;
++  if (env.SESSION_SECRET_FILE) {
++    const st = fs.statSync(env.SESSION_SECRET_FILE);
++    if (!st.isFile() || st.mode & 0o077)
++      throw Error('SESSION_SECRET_FILE must be a private mode0600 file.');
++    secret = fs.readFileSync(env.SESSION_SECRET_FILE, 'utf8').trim();
++  }
++  if (production) {
++    let parsed;
++    try {
++      parsed = new URL(origin);
++    } catch {
++      throw Error('APP_ORIGIN must be a canonical HTTPS origin.');
++    }
++    if (
++      parsed.protocol !== 'https:' ||
++      parsed.origin !== origin ||
++      parsed.username ||
++      parsed.password
++    )
++      throw Error('APP_ORIGIN must be a canonical HTTPS origin.');
++    if (!env.DATABASE_PATH || !path.isAbsolute(database) || database === ':memory:')
++      throw Error('Production DATABASE_PATH must be an absolute persistent file path.');
++    if (!['127.0.0.1', '::1'].includes(host) || env.TRUST_PROXY !== 'loopback')
++      throw Error(
++        'This deployment recipe binds loopback and trusts only its local reverse proxy.'
++      );
++    if (env.SEED_DEMO === '1' || env.PWA_TEST_MODE === '1')
++      throw Error('Demo accounts and test mode are forbidden in production mode.');
++    if (!secret || secret.length < 32 || secret.startsWith('local-test'))
++      throw Error(
++        'Production requires a stable private SESSION_SECRET of at least32 characters.'
++      );
++    if (!staticRoot || !fs.existsSync(path.join(staticRoot, 'index.html')))
++      throw Error('Build React and set SERVE_WEB=1 before starting this deployment.');
++    fs.mkdirSync(path.dirname(database), { recursive: true, mode: 0o700 });
++    if ((fs.statSync(path.dirname(database)).mode & 0o077) !== 0)
++      throw Error('Use a dedicated private database directory with mode0700.');
++  }
++  return {
++    production,
++    port,
++    host,
++    database,
++    origin,
++    staticRoot,
++    secret,
++    trustProxy: env.TRUST_PROXY === 'loopback' ? 'loopback' : env.TRUST_PROXY === '1',
++    demo: env.SEED_DEMO === '1',
++    testMode: env.PWA_TEST_MODE === '1'
++  };
++}
+diff --git a/apps/node-api/src/database.mjs b/apps/node-api/src/database.mjs
+index a6d649a..81b9862 100644
+--- a/apps/node-api/src/database.mjs
++++ b/apps/node-api/src/database.mjs
+@@ -32,16 +32,26 @@ export function openDatabase(filename) {
+   `);
+   return db;
+ }
++export function createUser(db, username, password) {
++  if (
++    typeof username !== 'string' ||
++    !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(username)
++  )
++    throw Error('Username must be1–100 letters, digits, dots, underscores or hyphens.');
++  if (typeof password !== 'string' || password.length < 16 || password.length > 1024)
++    throw Error('Use a unique password of16–1024 characters.');
++  const salt = randomBytes(16).toString('hex');
++  const verifier = scryptSync(password, salt, 64).toString('hex');
++  // UNIQUE username deliberately rejects replacement of an existing account.
++  const result = db
++    .prepare('INSERT INTO users(username,salt,verifier) VALUES(?,?,?)')
++    .run(username, salt, verifier);
++  return { id: String(result.lastInsertRowid), name: username };
++}
+ export function seedDemo(db) {
+   for (const username of ['Holmes', 'Watson']) {
+     if (db.prepare('SELECT id FROM users WHERE username=?').get(username)) continue;
+-    const salt = randomBytes(16).toString('hex');
+-    const verifier = scryptSync('community-demo-2026', salt, 64).toString('hex');
+-    db.prepare('INSERT INTO users(username,salt,verifier) VALUES(?,?,?)').run(
+-      username,
+-      salt,
+-      verifier
+-    );
++    createUser(db, username, 'community-demo-2026');
+   }
+ }
+ export function authenticate(db, username, password) {
+diff --git a/apps/node-api/src/server.mjs b/apps/node-api/src/server.mjs
+index 4a4dcde..8111393 100644
+--- a/apps/node-api/src/server.mjs
++++ b/apps/node-api/src/server.mjs
+@@ -1,43 +1,39 @@
+ import { createApp } from './app.mjs';
++import { runtimeConfig } from './config.mjs';
+ import fs from 'node:fs';
+ import path from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ import { randomBytes } from 'node:crypto';
+ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+-const local = path.join(root, '.local');
+-fs.mkdirSync(local, { recursive: true, mode: 0o700 });
+-const production = process.env.NODE_ENV === 'production';
+-const secretPath = path.join(local, 'session-secret');
+-if (!production && !fs.existsSync(secretPath))
+-  fs.writeFileSync(secretPath, randomBytes(48).toString('hex'), {
+-    mode: 0o600,
+-    flag: 'wx'
+-  });
+-const secret =
+-  process.env.SESSION_SECRET ||
+-  (!production ? fs.readFileSync(secretPath, 'utf8') : '');
+-const port = Number(process.env.PORT || 54260);
+-if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid PORT');
+-const app = createApp({
+-  database: process.env.DATABASE_PATH || path.join(local, 'fieldnotes.sqlite3'),
+-  secret,
+-  production,
+-  testMode: process.env.PWA_TEST_MODE === '1',
+-  demo: process.env.SEED_DEMO === '1',
+-  trustProxy: process.env.TRUST_PROXY === '1',
+-  origin: process.env.APP_ORIGIN,
+-  staticRoot:
+-    process.env.SERVE_WEB === '1'
+-      ? process.env.WEB_DIST || path.join(root, 'apps/react-web/dist')
+-      : null
+-});
+-const server = app.listen(port, process.env.HOST || '127.0.0.1', () =>
+-  console.log(`Fieldnotes Node API: http://127.0.0.1:${port}`)
++// New runtime databases, WAL files and local secrets must be private by default.
++process.umask(0o077);
++const config = runtimeConfig(process.env, root);
++if (!config.production && !config.secret) {
++  const local = path.join(root, '.local');
++  fs.mkdirSync(local, { recursive: true, mode: 0o700 });
++  const secretPath = path.join(local, 'session-secret');
++  if (!fs.existsSync(secretPath))
++    fs.writeFileSync(secretPath, randomBytes(48).toString('hex'), {
++      mode: 0o600,
++      flag: 'wx'
++    });
++  config.secret = fs.readFileSync(secretPath, 'utf8');
++}
++const app = createApp(config);
++const server = app.listen(config.port, config.host, () =>
++  console.log(
++    `Fieldnotes Node API listening on ${config.host}:${config.port}; ${config.production ? 'HTTPS reverse-proxy mode' : 'local development'}`
++  )
+ );
++let stopping = false;
+ for (const signal of ['SIGINT', 'SIGTERM'])
+-  process.on(signal, () =>
++  process.on(signal, () => {
++    if (stopping) return;
++    stopping = true;
+     server.close(() => {
+       app.locals.close();
+       process.exit(0);
+-    })
+-  );
++    });
++    // A process supervisor can restart this process with the same data and secret.
++    setTimeout(() => process.exit(1), 15000).unref();
++  });
+diff --git a/apps/node-api/test/deployment.test.mjs b/apps/node-api/test/deployment.test.mjs
+new file mode 100644
+index 0000000..90f618e
+--- /dev/null
++++ b/apps/node-api/test/deployment.test.mjs
+@@ -0,0 +1,280 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import os from 'node:os';
++import http from 'node:http';
++import { spawnSync } from 'node:child_process';
++import { fileURLToPath } from 'node:url';
++import { runtimeConfig } from '../src/config.mjs';
++import { createApp } from '../src/app.mjs';
++import { openDatabase, createUser, authenticate } from '../src/database.mjs';
++const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
++const script = (name) => path.join(root, 'apps/node-api/scripts', name);
++function fixture() {
++  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'node-deploy-test-'));
++  fs.chmodSync(dir, 0o700);
++  const web = path.join(dir, 'web');
++  fs.mkdirSync(web);
++  fs.writeFileSync(path.join(web, 'index.html'), 'safe public shell');
++  const secret = path.join(dir, 'secret');
++  fs.writeFileSync(secret, 'synthetic-private-test-secret-of-sufficient-length', {
++    mode: 0o600
++  });
++  return {
++    dir,
++    secret,
++    env: {
++      NODE_ENV: 'production',
++      APP_ORIGIN: 'https://fieldnotes.example',
++      DATABASE_PATH: path.join(dir, 'db.sqlite3'),
++      SESSION_SECRET_FILE: secret,
++      TRUST_PROXY: 'loopback',
++      SERVE_WEB: '1',
++      WEB_DIST: web
++    },
++    close() {
++      fs.rmSync(dir, { recursive: true, force: true });
++    }
++  };
++}
++test('production rejects incomplete, unsafe or nonpersistent runtime configuration before starting', () => {
++  const f = fixture();
++  try {
++    const good = runtimeConfig(f.env, root);
++    assert.equal(good.host, '127.0.0.1');
++    assert.equal(good.trustProxy, 'loopback');
++    assert.equal(good.demo, false);
++    for (const change of [
++      { APP_ORIGIN: '' },
++      { APP_ORIGIN: 'http://fieldnotes.example' },
++      { APP_ORIGIN: 'https://fieldnotes.example/' },
++      { APP_ORIGIN: 'https://name:password@fieldnotes.example' },
++      { DATABASE_PATH: '' },
++      { DATABASE_PATH: ':memory:' },
++      { DATABASE_PATH: 'relative.sqlite3' },
++      { HOST: '0.0.0.0' },
++      { TRUST_PROXY: '1' },
++      { SEED_DEMO: '1' },
++      { PWA_TEST_MODE: '1' },
++      { SESSION_SECRET_FILE: '', SESSION_SECRET: 'short' },
++      { SERVE_WEB: '0' }
++    ])
++      assert.throws(() => runtimeConfig({ ...f.env, ...change }, root));
++    // A private temporary root avoids an incidental permission error masking this guard.
++    assert.throws(() => runtimeConfig({ ...f.env, DATABASE_PATH: '' }, f.dir), /Production DATABASE_PATH/);
++    fs.chmodSync(f.secret, 0o644);
++    assert.throws(() => runtimeConfig(f.env, root), /private/);
++  } finally {
++    f.close();
++  }
++});
++// node:http deliberately preserves the proxy fixture's canonical Host header.
++function request(url, options = {}) {
++  return new Promise((resolve, reject) => {
++    const req = http.request(url, options, (res) => {
++      const parts = [];
++      res.on('data', (b) => parts.push(b));
++      res.on('end', () =>
++        resolve({
++          status: res.statusCode,
++          headers: {
++            get: (name) => {
++              const v = res.headers[name.toLowerCase()];
++              return Array.isArray(v) ? v.join(', ') : v || null;
++            }
++          },
++          json: async () => JSON.parse(Buffer.concat(parts))
++        })
++      );
++    });
++    req.on('error', reject);
++    if (options.body) req.write(options.body);
++    req.end();
++  });
++}
++test('production proxy fixture requires canonical HTTPS and secure HttpOnly session plus origin and CSRF', async () => {
++  const f = fixture();
++  let app, server;
++  try {
++    app = createApp({
++      ...runtimeConfig(f.env, root),
++      secret: fs.readFileSync(f.secret, 'utf8')
++    });
++    createUser(app.locals.db, 'Learner', 'private-fixture-password-2026');
++    server = app.listen(0, '127.0.0.1');
++    await new Promise((r) => server.once('listening', r));
++    const base = 'http://127.0.0.1:' + server.address().port;
++    const headers = { Host: 'fieldnotes.example', 'X-Forwarded-Proto': 'https' };
++    assert.equal((await request(base + '/api/session')).status, 403);
++    assert.equal(
++      (
++        await request(base + '/api/session', {
++          headers: { ...headers, Host: 'wrong.example' }
++        })
++      ).status,
++      403
++    );
++    let response = await request(base + '/api/session', { headers }),
++      data = await response.json();
++    const initial = response.headers.get('set-cookie');
++    assert.match(initial, /HttpOnly/i);
++    assert.match(initial, /Secure/i);
++    assert.match(initial, /SameSite=Lax/i);
++    const cookie = initial.split(';')[0];
++    response = await request(base + '/api/login', {
++      method: 'POST',
++      headers: {
++        ...headers,
++        Cookie: cookie,
++        Origin: 'https://unwanted.example',
++        'Content-Type': 'application/json',
++        'X-CSRF-Token': data.csrfToken
++      },
++      body: JSON.stringify({
++        username: 'Learner',
++        password: 'private-fixture-password-2026'
++      })
++    });
++    assert.equal(response.status, 403);
++    response = await request(base + '/api/login', {
++      method: 'POST',
++      headers: {
++        ...headers,
++        Cookie: cookie,
++        Origin: 'https://fieldnotes.example',
++        'Content-Type': 'application/json'
++      },
++      body: JSON.stringify({
++        username: 'Learner',
++        password: 'private-fixture-password-2026'
++      })
++    });
++    assert.equal(response.status, 403);
++    response = await request(base + '/api/login', {
++      method: 'POST',
++      headers: {
++        ...headers,
++        Cookie: cookie,
++        Origin: 'https://fieldnotes.example',
++        'Content-Type': 'application/json',
++        'X-CSRF-Token': data.csrfToken
++      },
++      body: JSON.stringify({
++        username: 'Learner',
++        password: 'private-fixture-password-2026'
++      })
++    });
++    assert.equal(response.status, 200);
++    assert.equal((await response.json()).user.name, 'Learner');
++    assert.match(response.headers.get('set-cookie'), /Secure/i);
++  } finally {
++    if (server) await new Promise((r) => server.close(r));
++    app?.locals.close();
++    f.close();
++  }
++});
++test('provisioning refuses replacement and online snapshot/restore preserves WAL records, photos, sessions and stable secret', () => {
++  const f = fixture();
++  let db;
++  try {
++    const password = path.join(f.dir, 'password');
++    fs.writeFileSync(password, 'private-fixture-password-2026\n', { mode: 0o600 });
++    let command = spawnSync(
++      process.execPath,
++      [script('create-user.mjs'), f.env.DATABASE_PATH, 'Learner', password],
++      { encoding: 'utf8' }
++    );
++    assert.equal(command.status, 0, command.stderr);
++    assert(!command.stdout.includes('private-fixture-password-2026'));
++    command = spawnSync(
++      process.execPath,
++      [script('create-user.mjs'), f.env.DATABASE_PATH, 'Learner', password],
++      { encoding: 'utf8' }
++    );
++    assert.notEqual(command.status, 0);
++    db = openDatabase(f.env.DATABASE_PATH);
++    assert.equal(
++      authenticate(db, 'Learner', 'private-fixture-password-2026').name,
++      'Learner'
++    );
++    db.prepare(
++      'INSERT INTO reports(owner_id,operation_id,fingerprint,form,created_at) VALUES(?,?,?,?,?)'
++    ).run(
++      1,
++      'original-operation',
++      'fixture-fingerprint',
++      JSON.stringify({ notes: 'original frozen note' }),
++      new Date().toISOString()
++    );
++    const image = Buffer.from([137, 80, 78, 71, 1, 2, 3]);
++    db.prepare(
++      'INSERT INTO attachments(report_id,attachment_id,name,media_type,bytes) VALUES(?,?,?,?,?)'
++    ).run(1, 'original-photo', 'photo.png', 'image/png', image);
++    db.prepare('INSERT INTO sessions(id,data,expires) VALUES(?,?,?)').run(
++      'existing-session',
++      JSON.stringify({
++        user: { id: '1', name: 'Learner' },
++        accessUntil: Date.now() + 300000
++      }),
++      Date.now() + 86400000
++    );
++    const snapshot = path.join(f.dir, 'snapshot'),
++      restored = path.join(f.dir, 'restored');
++    command = spawnSync(
++      process.execPath,
++      [script('recovery.mjs'), 'backup', f.env.DATABASE_PATH, snapshot, f.secret],
++      { encoding: 'utf8' }
++    );
++    assert.equal(command.status, 0, command.stderr);
++    command = spawnSync(
++      process.execPath,
++      [script('recovery.mjs'), 'restore', snapshot, restored],
++      { encoding: 'utf8' }
++    );
++    assert.equal(command.status, 0, command.stderr);
++    const copy = openDatabase(path.join(restored, 'fieldnotes.sqlite3'));
++    try {
++      assert.equal(
++        copy.prepare('SELECT form FROM reports').get().form,
++        JSON.stringify({ notes: 'original frozen note' })
++      );
++      assert.deepEqual(
++        copy.prepare('SELECT bytes FROM attachments').get().bytes,
++        image
++      );
++      assert.equal(copy.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, 1);
++      assert.equal(
++        authenticate(copy, 'Learner', 'private-fixture-password-2026').name,
++        'Learner'
++      );
++    } finally {
++      copy.close();
++    }
++    assert.equal(
++      fs.readFileSync(path.join(restored, 'session-secret'), 'utf8'),
++      fs.readFileSync(f.secret, 'utf8')
++    );
++    command = spawnSync(
++      process.execPath,
++      [script('recovery.mjs'), 'restore', snapshot, restored],
++      { encoding: 'utf8' }
++    );
++    assert.notEqual(command.status, 0);
++    assert.equal(
++      fs.readFileSync(path.join(restored, 'session-secret'), 'utf8'),
++      fs.readFileSync(f.secret, 'utf8')
++    );
++    fs.appendFileSync(path.join(snapshot, 'session-secret'), 'tampered');
++    command = spawnSync(
++      process.execPath,
++      [script('recovery.mjs'), 'restore', snapshot, path.join(f.dir, 'rejected')],
++      { encoding: 'utf8' }
++    );
++    assert.notEqual(command.status, 0);
++    assert(!fs.existsSync(path.join(f.dir, 'rejected/fieldnotes.sqlite3')));
++  } finally {
++    db?.close();
++    f.close();
++  }
++});
+diff --git a/apps/react-web/src/main.jsx b/apps/react-web/src/main.jsx
+index 875728e..8f6f491 100644
+--- a/apps/react-web/src/main.jsx
++++ b/apps/react-web/src/main.jsx
+@@ -93,8 +93,8 @@ function App() {
+   );
+   return (
+     <main>
+-      <p className="eyebrow">FIELDNOTES / PART09 / NODE + REACT</p>
+-      <h1>Sign in again. Keep every saved form.</h1>
++      <p className="eyebrow">FIELDNOTES / PART10 / NODE + REACT</p>
++      <h1>Your forms. Online and offline.</h1>
+       <p className="intro">
+         Download reference lists while connected, then choose a location, room and
+         category offline. Freeze an explicit form and photo snapshot in the outbox, then
+@@ -157,8 +157,9 @@ function App() {
+                 <button type="submit">Sign in</button>
+               </fieldset>
+               <p className="hint">
+-                Synthetic localhost fixture: Holmes / community-demo-2026. This
+-                single-account workspace keeps its original owner.
++                {['localhost', '127.0.0.1', '[::1]'].includes(globalThis.location.hostname)
++                  ? 'Synthetic localhost fixture: Holmes / community-demo-2026.'
++                  : 'Use your provisioned original account. Saved local work keeps its original owner.'}
+               </p>
+               {state.logoutPending && (
+                 <button
+diff --git a/package.json b/package.json
+index bba518a..8b5dc94 100644
+--- a/package.json
++++ b/package.json
+@@ -26,6 +26,9 @@
+     "test:browser:retries": "npm run build && node tests/retries-browser.cjs",
+     "test:browser:sync": "npm run build && node tests/sync-browser.cjs && node tests/sync-coordination-browser.mjs",
+     "test:browser:session": "npm run build && node tests/session-recovery-browser.cjs && node tests/session-notice-browser.mjs && node tests/session-security-browser.mjs",
++    "demo:https": "npm run build && node scripts/https-lab.cjs",
++    "test:deployment:https": "npm run build && node tests/deployment-https-browser.cjs",
++    "test:lab:lifecycle": "npm run build && node --test tests/lab-lifecycle.test.cjs",
+     "test:browser:navigation": "npm run build && node tests/navigation-browser.cjs"
+   },
+   "devDependencies": {
+diff --git a/scripts/https-lab.cjs b/scripts/https-lab.cjs
+new file mode 100644
+index 0000000..daed0c2
+--- /dev/null
++++ b/scripts/https-lab.cjs
+@@ -0,0 +1,338 @@
++// Explicit temporary public HTTPS development lab; never a durable production host.
++const fs = require('node:fs');
++const path = require('node:path');
++const os = require('node:os');
++const cp = require('node:child_process');
++const net = require('node:net');
++const crypto = require('node:crypto');
++const dns = require('node:dns/promises');
++const { setTimeout: delay } = require('node:timers/promises');
++const root = path.resolve(__dirname, '..');
++const exited = (child) =>
++  !child || child.exitCode !== null || child.signalCode !== null;
++
++async function runHTTPSLab(check) {
++  const existingOrigin = process.env.HTTPS_LAB_ORIGIN;
++  if (existingOrigin) {
++    const u = new URL(existingOrigin);
++    if (
++      u.protocol !== 'https:' ||
++      u.origin !== existingOrigin ||
++      u.username ||
++      u.password
++    )
++      throw Error('HTTPS_LAB_ORIGIN must be a canonical HTTPS origin.');
++    if (!process.env.HTTPS_LAB_PORT)
++      throw Error('An existing proxy needs explicit HTTPS_LAB_PORT.');
++  }
++  const requestedPort = Number(process.env.HTTPS_LAB_PORT || 0);
++  if (
++    !Number.isInteger(requestedPort) ||
++    requestedPort < 0 ||
++    requestedPort > 65535 ||
++    (existingOrigin && requestedPort === 0)
++  )
++    throw Error('Invalid HTTPS_LAB_PORT.');
++  const binary = process.env.CLOUDFLARED_BINARY || 'cloudflared';
++  if (
++    !existingOrigin &&
++    cp.spawnSync(binary, ['--version'], { encoding: 'utf8' }).status !== 0
++  )
++    throw Error(
++      'Install the official cloudflared CLI first. No account login or paid service is used.'
++    );
++  const parent = path.join(root, '.local');
++  fs.mkdirSync(parent, { recursive: true, mode: 0o700 });
++  const lab = fs.mkdtempSync(path.join(parent, 'https-lab-'));
++  fs.chmodSync(lab, 0o700);
++  const data = path.join(lab, 'data');
++  fs.mkdirSync(data, { mode: 0o700 });
++  const password = path.join(lab, 'password'),
++    secret = path.join(lab, 'session-secret');
++  for (const [name, bytes] of [
++    [password, 32],
++    [secret, 48]
++  ])
++    fs.writeFileSync(name, crypto.randomBytes(bytes).toString('base64url') + '\n', {
++      flag: 'wx',
++      mode: 0o600
++    });
++  const provision = cp.spawnSync(
++    process.execPath,
++    [
++      'apps/node-api/scripts/create-user.mjs',
++      path.join(data, 'fieldnotes.sqlite3'),
++      'Learner',
++      password
++    ],
++    { cwd: root, encoding: 'utf8' }
++  );
++  if (provision.status !== 0) throw Error(provision.stderr);
++  const port = await new Promise((resolve, reject) => {
++    const socket = net.createServer();
++    socket.once('error', reject);
++    socket.listen(requestedPort, '127.0.0.1', () => {
++      const n = socket.address().port;
++      socket.close(() => resolve(n));
++    });
++  });
++  let tunnel,
++    server,
++    origin = existingOrigin,
++    closePromise;
++  const cancellation = new AbortController(),
++    resolver = new dns.Resolver(),
++    cleanups = new Set();
++  const log = fs.openSync(path.join(lab, 'node.log'), 'a', 0o600);
++  const checkRunning = () => cancellation.signal.throwIfAborted();
++  const wait = (ms) => delay(ms, undefined, { signal: cancellation.signal });
++  const onCleanup = (fn) => {
++    cleanups.add(fn);
++    return () => cleanups.delete(fn);
++  };
++  const interrupt = (signal) => {
++    const error = Object.assign(Error('HTTPS lab stopped by ' + signal + '.'), {
++      code: 'LAB_CANCELLED',
++      exitCode: signal === 'SIGINT' ? 130 : 143
++    });
++    cancellation.abort(error);
++    resolver.cancel();
++  };
++  const sigint = () => interrupt('SIGINT'),
++    sigterm = () => interrupt('SIGTERM');
++  // These handlers cover tunnel startup, DNS/health waiting AND callback checks.
++  process.on('SIGINT', sigint);
++  process.on('SIGTERM', sigterm);
++  const stopped = new Promise((_, reject) =>
++    cancellation.signal.addEventListener(
++      'abort',
++      () => reject(cancellation.signal.reason),
++      { once: true }
++    )
++  );
++  async function stopChild(child) {
++    if (exited(child)) return;
++    child.kill('SIGTERM');
++    for (let i = 0; i < 165 && !exited(child); i++) await delay(100);
++    if (!exited(child)) {
++      child.kill('SIGKILL');
++      for (let i = 0; i < 30 && !exited(child); i++) await delay(100);
++    }
++    if (!exited(child)) throw Error('Owned child process did not stop.');
++  }
++  async function stopNode() {
++    await stopChild(server);
++  }
++  async function startNode(
++    database = path.join(data, 'fieldnotes.sqlite3'),
++    secretFile = secret
++  ) {
++    checkRunning();
++    if (!exited(server))
++      throw Error('Stop the owned Node process before starting its replacement.');
++    const env = {
++      ...process.env,
++      NODE_ENV: 'production',
++      APP_ORIGIN: origin,
++      DATABASE_PATH: database,
++      SESSION_SECRET_FILE: secretFile,
++      SERVE_WEB: '1',
++      TRUST_PROXY: 'loopback',
++      HOST: '127.0.0.1',
++      PORT: String(port)
++    };
++    for (const key of ['SEED_DEMO', 'PWA_TEST_MODE', 'SESSION_SECRET']) delete env[key];
++    server = cp.spawn(process.execPath, ['apps/node-api/src/server.mjs'], {
++      cwd: root,
++      env,
++      stdio: ['ignore', log, log]
++    });
++    let launchError;
++    server.once('error', (error) => {
++      launchError = error;
++    });
++    for (let i = 0; i < 200; i++) {
++      checkRunning();
++      if (launchError) throw launchError;
++      if (exited(server))
++        throw Error('Owned Node startup failed; inspect private node.log.');
++      try {
++        const response = await fetch('http://127.0.0.1:' + port + '/api/health', {
++          signal: AbortSignal.any([cancellation.signal, AbortSignal.timeout(1000)])
++        });
++        await response.arrayBuffer();
++        if (response.ok) return;
++      } catch {
++        checkRunning();
++      }
++      await wait(100);
++    }
++    throw Error('Owned Node health timeout.');
++  }
++  function close() {
++    if (!closePromise)
++      closePromise = (async () => {
++        resolver.cancel();
++        const failures = [];
++        for (const cleanup of cleanups)
++          try {
++            await cleanup();
++          } catch (error) {
++            failures.push(error);
++          }
++        try {
++          await stopNode();
++        } catch (error) {
++          failures.push(error);
++        }
++        try {
++          await stopChild(tunnel);
++        } catch (error) {
++          failures.push(error);
++        }
++        fs.closeSync(log);
++        if (failures.length)
++          throw new AggregateError(failures, 'Owned HTTPS lab cleanup failed.');
++      })();
++    return closePromise;
++  }
++  async function run() {
++    if (!existingOrigin) {
++      tunnel = cp.spawn(
++        binary,
++        [
++          'tunnel',
++          '--config',
++          os.devNull,
++          '--url',
++          'http://127.0.0.1:' + port,
++          '--no-autoupdate'
++        ],
++        { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] }
++      );
++      let tail = '',
++        launchError;
++      const stream = (chunk) => {
++        fs.appendFileSync(path.join(lab, 'tunnel.log'), chunk, { mode: 0o600 });
++        tail = (tail + chunk.toString()).slice(-65536);
++        const urls = tail.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/g);
++        if (urls) origin = urls.at(-1);
++      };
++      tunnel.stdout.on('data', stream);
++      tunnel.stderr.on('data', stream);
++      tunnel.once('error', (error) => {
++        launchError = error;
++      });
++      for (let i = 0; i < 600 && !origin; i++) {
++        checkRunning();
++        if (launchError) throw launchError;
++        if (exited(tunnel))
++          throw Error('Temporary tunnel exited; inspect private tunnel.log.');
++        await wait(100);
++      }
++      if (!origin) throw Error('Temporary tunnel did not assign a hostname.');
++    }
++    await startNode();
++    const deadline = Date.now() + 90000;
++    let dnsReady = false,
++      reachable = false;
++    // Query configured DNS before OS/Chromium can cache a just-allocated NXDOMAIN.
++    while (Date.now() < deadline) {
++      checkRunning();
++      try {
++        if ((await resolver.resolve4(new URL(origin).hostname)).length) {
++          dnsReady = true;
++          break;
++        }
++      } catch {
++        checkRunning();
++      }
++      await wait(1000);
++    }
++    if (!dnsReady) throw Error('Temporary hostname DNS records did not become ready.');
++    while (Date.now() < deadline) {
++      checkRunning();
++      if (tunnel && exited(tunnel))
++        throw Error('Temporary tunnel stopped before HTTPS became reachable.');
++      try {
++        const response = await fetch(origin + '/api/health', {
++          signal: AbortSignal.any([cancellation.signal, AbortSignal.timeout(5000)])
++        });
++        await response.arrayBuffer();
++        if (response.ok) {
++          reachable = true;
++          break;
++        }
++      } catch {
++        checkRunning();
++      }
++      await wait(1000);
++    }
++    if (!reachable)
++      throw Error(
++        'Temporary HTTPS DNS/edge readiness timed out; inspect private tunnel.log.'
++      );
++    const context = {
++      root,
++      lab,
++      origin,
++      port,
++      password,
++      secret,
++      proxyMode: existingOrigin
++        ? 'existing HTTPS proxy left running'
++        : 'owned temporary tunnel',
++      database: path.join(data, 'fieldnotes.sqlite3'),
++      startNode,
++      stopNode,
++      signal: cancellation.signal,
++      onCleanup
++    };
++    fs.writeFileSync(
++      path.join(lab, 'origin.json'),
++      JSON.stringify(
++        {
++          origin,
++          scope:
++            'Temporary test origin; local browser storage belongs to this hostname.'
++        },
++        null,
++        2
++      ) + '\n',
++      { mode: 0o600 }
++    );
++    if (check) await check(context);
++    else {
++      console.log('TEMPORARY HTTPS DEVELOPMENT LAB: ' + origin);
++      console.log(
++        'Synthetic account: Learner. Unique password is in ' +
++          password +
++          ' (keep private).'
++      );
++      console.log(
++        'Ctrl+C stops only owned processes; an existing external proxy is left running. Use a stable origin before collecting real work.'
++      );
++      await new Promise((resolve) => {
++        tunnel?.once('exit', resolve);
++        server.once('exit', resolve);
++      });
++    }
++  }
++  try {
++    await Promise.race([run(), stopped]);
++  } finally {
++    try {
++      await close();
++    } finally {
++      process.removeListener('SIGINT', sigint);
++      process.removeListener('SIGTERM', sigterm);
++    }
++  }
++  return { lab, origin };
++}
++module.exports = { runHTTPSLab };
++if (require.main === module)
++  runHTTPSLab().catch((error) => {
++    console.error(error.message);
++    process.exitCode = error.exitCode || 1;
++  });
+diff --git a/tests/deployment-https-browser.cjs b/tests/deployment-https-browser.cjs
+new file mode 100644
+index 0000000..e8e0e84
+--- /dev/null
++++ b/tests/deployment-https-browser.cjs
+@@ -0,0 +1,241 @@
++const fs = require('node:fs'),
++  path = require('node:path'),
++  cp = require('node:child_process'),
++  crypto = require('node:crypto');
++const { chromium } = require('playwright');
++const { runHTTPSLab } = require('../scripts/https-lab.cjs');
++runHTTPSLab(
++  async ({
++    root,
++    lab,
++    origin,
++    password,
++    secret,
++    database,
++    startNode,
++    stopNode,
++    proxyMode,
++    signal,
++    onCleanup
++  }) => {
++    const work = root,
++      out = path.join(lab, 'proof');
++    fs.mkdirSync(out);
++    const proof = {
++      scope:
++        'Actual temporary trusted HTTPS and Node process/SQLite recovery; no certificate bypass or durable-host claim.',
++      proxyMode,
++      checks: []
++    };
++    let browser;
++    const unregister = onCleanup(() => browser?.close());
++    function recovery(args) {
++      const r = cp.spawnSync(
++        process.execPath,
++        ['apps/node-api/scripts/recovery.mjs', ...args],
++        { cwd: root, encoding: 'utf8' }
++      );
++      if (r.status !== 0) throw Error(r.stderr);
++      return r.stdout.trim();
++    }
++    try {
++      browser = await chromium.launch({ channel: 'chrome', headless: true });
++      signal.throwIfAborted();
++      const c = await browser.newContext({ viewport: { width: 390, height: 900 } }),
++        p = await c.newPage();
++      p.setDefaultTimeout(25000);
++      const response = await p.goto(origin, {
++        waitUntil: 'networkidle',
++        timeout: 90000
++      });
++      if (response.status() !== 200)
++        throw Error('Actual HTTPS app not200: ' + response.status());
++      const tls = await response.securityDetails();
++      if (!tls || !(await p.evaluate(() => isSecureContext)))
++        throw Error('No actual trusted TLS/secure context.');
++      proof.tls = { protocol: tls.protocol, issuer: tls.issuer, secureContext: true };
++      if ((await p.locator('body').innerText()).includes('community-demo-2026'))
++        throw Error('Public build exposed localhost shared credentials.');
++      await p.getByLabel('Username', { exact: true }).fill('Learner');
++      await p
++        .getByLabel('Password', { exact: true })
++        .fill(fs.readFileSync(lab + '/password', 'utf8').trim());
++      await p.getByRole('button', { name: 'Sign in', exact: true }).click();
++      await p
++        .getByRole('heading', { name: 'Server session checked: Learner', exact: true })
++        .waitFor();
++      const cookie = (await c.cookies()).find((x) => x.name === 'fieldnotes.sid');
++      if (!cookie?.secure || !cookie.httpOnly || cookie.sameSite !== 'Lax')
++        throw Error('Expected secure HttpOnly session not present.');
++      proof.checks.push({
++        realHttpsLogin: true,
++        secureHttpOnlyCookie: true,
++        noSharedDemoPassword: true
++      });
++      await p
++        .getByText('Ready for offline reopening on this device.', { exact: true })
++        .waitFor();
++      await p
++        .getByRole('button', { name: 'Download reference lists', exact: true })
++        .click();
++      await p
++        .locator('[data-reference-status]')
++        .filter({ hasText: 'Reference lists committed' })
++        .waitFor();
++      await p.getByLabel('Title', { exact: true }).fill('Actual HTTPS entrance report');
++      await p.getByLabel('Location', { exact: true }).selectOption('hall');
++      await p.getByLabel('Room', { exact: true }).selectOption('Kitchen');
++      await p.getByLabel('Category', { exact: true }).selectOption('Lighting');
++      await p
++        .getByLabel('Notes', { exact: true })
++        .fill('Original HTTPS report note and original image.');
++      const image = work + '/tests/fixtures/entrance-light.png';
++      await p.getByLabel('Add photos', { exact: true }).setInputFiles(image);
++      await p.locator('.photo img').waitFor();
++      await c.setOffline(true);
++      await p
++        .getByRole('button', { name: 'Queue immutable snapshot', exact: true })
++        .click();
++      const row = p
++        .locator('[data-outbox-id]')
++        .filter({ hasText: 'Actual HTTPS entrance report' });
++      await row
++        .locator('[data-delivery-status]')
++        .filter({ hasText: 'queued ·' })
++        .waitFor();
++      const id = await row.getAttribute('data-outbox-id');
++      await p.getByLabel('Title', { exact: true }).fill('Separate saved HTTPS draft');
++      await p
++        .getByLabel('Notes', { exact: true })
++        .fill('Separate notes retained across offline reload and Node restart.');
++      await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await p
++        .locator('.save-state')
++        .filter({ hasText: 'Saved on this device' })
++        .waitFor();
++      await p.reload();
++      await p
++        .getByRole('heading', { name: 'Saved local workspace: Learner', exact: true })
++        .waitFor();
++      await row
++        .locator('[data-delivery-status]')
++        .filter({ hasText: 'queued ·' })
++        .waitFor();
++      if (
++        (await p.getByLabel('Notes', { exact: true }).inputValue()) !==
++        'Separate notes retained across offline reload and Node restart.'
++      )
++        throw Error('Offline reload lost separate text.');
++      await row.scrollIntoViewIfNeeded();
++      await p.screenshot({ path: out + '/actual-https-offline-390.png' });
++      proof.checks.push({
++        actualOfflineReload: true,
++        originalOperation: id,
++        photoCount: 1,
++        separateSavedNotesPreserved: true
++      });
++      await c.setOffline(false);
++      await row
++        .locator('[data-delivery-status]')
++        .filter({ hasText: 'sent ·' })
++        .waitFor({ timeout: 60000 });
++      await row.scrollIntoViewIfNeeded();
++      await p.screenshot({ path: out + '/actual-https-receipt-390.png' });
++      proof.checks.push({ reconnectedAutomaticOriginalReceipt: true });
++      const snapshot = lab + '/snapshot',
++        restored = lab + '/restored';
++      proof.backup = recovery(['backup', database, snapshot, secret]);
++      await stopNode();
++      await startNode(database, secret);
++      await p.reload();
++      await p
++        .getByRole('heading', { name: 'Server session checked: Learner', exact: true })
++        .waitFor();
++      await row
++        .locator('[data-delivery-status]')
++        .filter({ hasText: 'sent ·' })
++        .waitFor();
++      proof.checks.push({
++        realNodeProcessRestart: true,
++        existingCookieStillAuthenticated: true,
++        originalReceiptRetained: true
++      });
++      await stopNode();
++      proof.restore = recovery(['restore', snapshot, restored]);
++      await startNode(restored + '/fieldnotes.sqlite3', restored + '/session-secret');
++      await p.reload();
++      await p
++        .getByRole('heading', { name: 'Server session checked: Learner', exact: true })
++        .waitFor();
++      await row
++        .locator('[data-delivery-status]')
++        .filter({ hasText: 'sent ·' })
++        .waitFor();
++      const actual = await p.evaluate(async () => {
++        const r = await fetch('/api/submissions');
++        return { status: r.status, data: await r.json() };
++      });
++      if (actual.status !== 200)
++        throw Error('Restored protected report list unavailable.');
++      const requireFromWork = require('node:module').createRequire(
++          work + '/package.json'
++        ),
++        Database = requireFromWork('better-sqlite3'),
++        db = new Database(restored + '/fieldnotes.sqlite3', { readonly: true });
++      let totals;
++      try {
++        totals = {
++          reports: db.prepare('SELECT COUNT(*) AS n FROM reports').get().n,
++          users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n,
++          operation: db.prepare('SELECT operation_id FROM reports').get().operation_id
++        };
++        const bytes = db.prepare('SELECT bytes FROM attachments').get().bytes;
++        const hash = (x) => crypto.createHash('sha256').update(x).digest('hex');
++        if (
++          hash(bytes) !== hash(fs.readFileSync(image)) ||
++          totals.reports !== 1 ||
++          totals.users !== 1 ||
++          totals.operation !== id
++        )
++          throw Error('Restored original rows/image differ.');
++        proof.originalImageSha256 = hash(bytes);
++      } finally {
++        db.close();
++      }
++      if (
++        (await p.getByLabel('Notes', { exact: true }).inputValue()) !==
++        'Separate notes retained across offline reload and Node restart.'
++      )
++        throw Error('Restore lost separate local Notes.');
++      proof.checks.push({
++        actualFreshDirectoryRecovery: true,
++        sameSessionCookieAuthenticated: true,
++        serverOriginalImageAndReport: true,
++        totals,
++        separateLocalNotes: true
++      });
++      await p.setViewportSize({ width: 1440, height: 900 });
++      await p
++        .getByRole('heading', { name: 'Server session checked: Learner', exact: true })
++        .scrollIntoViewIfNeeded();
++      await p.screenshot({ path: out + '/actual-restored-1440.png' });
++      if (
++        !(await p.evaluate(
++          () => document.documentElement.scrollWidth <= innerWidth + 1
++        ))
++      )
++        throw Error('Actual desktop overflow.');
++      proof.complete = true;
++      console.log(
++        'Actual trusted HTTPS, secure login, offline photo/reload/reconnect, Node restart and fresh-directory database+secret recovery PASS.'
++      );
++    } finally {
++      fs.writeFileSync(out + '/results.json', JSON.stringify(proof, null, 2) + '\n');
++      await browser?.close();
++      unregister();
++    }
++  }
++).catch((e) => {
++  console.error(e);
++  process.exitCode = 1;
++});
+diff --git a/tests/lab-lifecycle.test.cjs b/tests/lab-lifecycle.test.cjs
+new file mode 100644
+index 0000000..2b0f907
+--- /dev/null
++++ b/tests/lab-lifecycle.test.cjs
+@@ -0,0 +1,137 @@
++// Process-lifecycle fixtures only: no real tunnel, DNS override or simulated HTTPS
++// result in these fixtures is evidence of TLS. The separate HTTPS journey proves TLS.
++const test = require('node:test'),
++  assert = require('node:assert/strict'),
++  fs = require('node:fs'),
++  path = require('node:path'),
++  os = require('node:os'),
++  cp = require('node:child_process'),
++  net = require('node:net'),
++  http = require('node:http');
++const root = path.resolve(__dirname, '..'),
++  sleep = (ms) => new Promise((r) => setTimeout(r, ms));
++const alive = (pid) => {
++  try {
++    process.kill(pid, 0);
++    return true;
++  } catch {
++    return false;
++  }
++};
++async function unusedPort() {
++  return new Promise((resolve, reject) => {
++    const s = net.createServer();
++    s.once('error', reject);
++    s.listen(0, '127.0.0.1', () => {
++      const p = s.address().port;
++      s.close(() => resolve(p));
++    });
++  });
++}
++async function waitFor(fn, label) {
++  for (let i = 0; i < 200; i++) {
++    if (await fn()) return;
++    await sleep(100);
++  }
++  throw Error(label);
++}
++for (const mode of ['before-tunnel-url', 'dns-readiness', 'callback'])
++  for (const signal of ['SIGINT', 'SIGTERM'])
++    test(
++      signal +
++        ' cleans owned resources during ' +
++        mode +
++        ' and retains an unrelated service',
++      async () => {
++        const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'https-lifecycle-')),
++          port = await unusedPort(),
++          canary = http.createServer((_q, r) => r.end('unrelated'));
++        await new Promise((r) => canary.listen(0, '127.0.0.1', r));
++        let child;
++        const fake = path.join(fixture, 'fake-cloudflared');
++        fs.writeFileSync(
++          fake,
++          `#!${process.execPath}\nconst fs=require('node:fs');if(process.argv.includes('--version')){console.log('synthetic lifecycle fixture');process.exit(0);}fs.writeFileSync(${JSON.stringify(fixture + '/tunnel.pid')},String(process.pid));if(${JSON.stringify(mode)}!=='before-tunnel-url')console.log('https://lifecycle-fixture.trycloudflare.com');setInterval(()=>{},1000);\n`,
++          { mode: 0o700 }
++        );
++        const launcher = path.join(fixture, 'launch.cjs');
++        fs.writeFileSync(
++          launcher,
++          `
++const fs=require('node:fs'),cp=require('node:child_process'),dns=require('node:dns/promises');
++const originalSpawn=cp.spawn;cp.spawn=function(file,args,options){const child=originalSpawn(file,args,options);if(args?.[0]==='apps/node-api/src/server.mjs')fs.writeFileSync(${JSON.stringify(fixture + '/node.pid')},String(child.pid));return child;};
++if(${JSON.stringify(mode)}==='callback'){
++ dns.Resolver.prototype.resolve4=async()=>['127.0.0.1'];
++ const actualFetch=globalThis.fetch;globalThis.fetch=(url,options)=>String(url).startsWith('https://lifecycle-fixture.trycloudflare.com')?Promise.resolve(new Response('{}',{status:200})):actualFetch(url,options);
++}
++const {runHTTPSLab}=require(${JSON.stringify(path.join(root, 'scripts/https-lab.cjs'))});
++runHTTPSLab(${JSON.stringify(mode)}==='callback'?async({onCleanup})=>{onCleanup(()=>fs.writeFileSync(${JSON.stringify(fixture + '/callback-cleaned')},'yes'));fs.writeFileSync(${JSON.stringify(fixture + '/callback-ready')},'yes');await new Promise(()=>{});}:undefined).catch(e=>{console.error(e.message);process.exitCode=e.exitCode||1;});
++`
++        );
++        const log = fs.openSync(path.join(fixture, 'log'), 'a');
++        try {
++          child = cp.spawn(process.execPath, [launcher], {
++            cwd: root,
++            env: {
++              ...process.env,
++              CLOUDFLARED_BINARY: fake,
++              HTTPS_LAB_PORT: String(port),
++              HTTPS_LAB_ORIGIN: ''
++            },
++            stdio: ['ignore', log, log]
++          });
++          await waitFor(
++            () =>
++              fs.existsSync(
++                fixture +
++                  (mode === 'before-tunnel-url'
++                    ? '/tunnel.pid'
++                    : mode === 'callback'
++                      ? '/callback-ready'
++                      : '/node.pid')
++              ),
++            'Lifecycle fixture did not reach requested phase.'
++          );
++          if (mode === 'dns-readiness')
++            await waitFor(async () => {
++              try {
++                const r = await fetch('http://127.0.0.1:' + port + '/api/health', {
++                  signal: AbortSignal.timeout(500)
++                });
++                await r.arrayBuffer();
++                return r.ok;
++              } catch {
++                return false;
++              }
++            }, 'Owned API not ready.');
++          child.kill(signal);
++          await waitFor(
++            () => child.exitCode !== null || child.signalCode !== null,
++            'Controller did not finish cancellation.'
++          );
++          assert.equal(child.exitCode, signal === 'SIGINT' ? 130 : 143);
++          for (const name of ['node.pid', 'tunnel.pid'])
++            if (fs.existsSync(path.join(fixture, name)))
++              assert.equal(
++                alive(Number(fs.readFileSync(path.join(fixture, name), 'utf8'))),
++                false,
++                'Owned ' + name + ' survived parent cancellation.'
++              );
++          if (mode === 'callback')
++            assert.equal(fs.readFileSync(fixture + '/callback-cleaned', 'utf8'), 'yes');
++          const response = await fetch('http://127.0.0.1:' + canary.address().port);
++          assert.equal(await response.text(), 'unrelated');
++        } finally {
++          if (child && child.exitCode === null && child.signalCode === null)
++            child.kill('SIGKILL');
++          for (const name of ['node.pid', 'tunnel.pid'])
++            if (fs.existsSync(path.join(fixture, name))) {
++              const pid = Number(fs.readFileSync(path.join(fixture, name), 'utf8'));
++              if (alive(pid)) process.kill(pid, 'SIGKILL');
++            }
++          fs.closeSync(log);
++          await new Promise((r) => canary.close(r));
++          fs.rmSync(fixture, { recursive: true, force: true });
++        }
++      }
++    );
+diff --git a/tests/shell-browser.cjs b/tests/shell-browser.cjs
+index bb0d155..72ebd67 100644
+--- a/tests/shell-browser.cjs
++++ b/tests/shell-browser.cjs
+@@ -90,7 +90,7 @@ async function until(fn, label) {
+       await context.setOffline(true);
+       await page.reload();
+       await page
+-        .getByRole('heading', { name: 'Sign in again. Keep every saved form.', exact: true })
++        .getByRole('heading', { name: 'Your forms. Online and offline.', exact: true })
+         .waitFor();
+       await page
+         .getByText(
+@@ -203,7 +203,7 @@ async function until(fn, label) {
+     await context.setOffline(true);
+     await first.reload();
+     await first
+-      .getByRole('heading', { name: 'Sign in again. Keep every saved form.', exact: true })
++      .getByRole('heading', { name: 'Your forms. Online and offline.', exact: true })
+       .waitFor();
+     await context.setOffline(false);
+     await first.close();
+@@ -262,7 +262,7 @@ async function until(fn, label) {
+       await broken.setOffline(true);
+       await failedPage.reload();
+       await failedPage
+-        .getByRole('heading', { name: 'Sign in again. Keep every saved form.', exact: true })
++        .getByRole('heading', { name: 'Your forms. Online and offline.', exact: true })
+         .waitFor();
+       results.push({
+         restoredAssetRetryPreparesSuccessfully: true,
