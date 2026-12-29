@@ -4,10 +4,12 @@ import { withIdentityLock } from './identity.js';
 import { preparePhotos } from './photos.js';
 
 const empty = () => ({ title: '', notes: '', location: '', room: '', category: '' });
-const forNotice = (error, noticeFor) => Object.assign(error, { noticeFor });
+const forNotice = (error, noticeFor, noticeRecordId = null) =>
+  Object.assign(error, { noticeFor, noticeRecordId });
 export class Fieldnotes {
   constructor() {
     this.listeners = new Set();
+    this.reconcilePending = false;
     this.snapshot = {
       ready: false,
       storageError: false,
@@ -20,8 +22,10 @@ export class Fieldnotes {
       saveStatus: 'Not saved yet',
       notice: '',
       noticeFor: null,
+      noticeRecordId: null,
       references: null,
       referenceStatus: 'Lists not downloaded yet.',
+      outbox: [],
       records: []
     };
     try {
@@ -44,8 +48,8 @@ export class Fieldnotes {
     this.snapshot = { ...this.snapshot, ...patch };
     for (const fn of this.listeners) fn();
   }
-  notify(notice, noticeFor = 'general') {
-    this.set({ notice, noticeFor });
+  notify(notice, noticeFor = 'general', noticeRecordId = null) {
+    this.set({ notice, noticeFor, noticeRecordId });
   }
   broadcast() {
     this.channel?.postMessage({ changed: true });
@@ -56,7 +60,8 @@ export class Fieldnotes {
     } catch (error) {
       this.notify(
         error.message || 'The operation did not complete.',
-        error.noticeFor || 'general'
+        error.noticeFor || 'general',
+        error.noticeRecordId || null
       );
     }
   }
@@ -67,6 +72,10 @@ export class Fieldnotes {
       return await fn();
     } finally {
       this.set({ busy: false });
+      if (this.reconcilePending) {
+        this.reconcilePending = false;
+        await this.safe(() => this.reconcile(true));
+      }
     }
   }
   async api(route, body, retry = true) {
@@ -93,13 +102,20 @@ export class Fieldnotes {
     const data = await response.json();
     if (data.csrfToken) this.csrf = data.csrfToken;
     if (!response.ok) {
-      if (response.status === 401 && route !== 'login') this.set({ needsLogin: true });
+      if (
+        (response.status === 401 && route !== 'login') ||
+        data.error?.code === 'owner'
+      )
+        this.set({ needsLogin: true });
       if (data.error?.code === 'csrf' && retry) {
         await this.api('session');
         return this.api(route, body, false);
       }
       throw forNotice(
-        Error(data.error?.message || 'The server request did not complete.'),
+        Object.assign(
+          Error(data.error?.message || 'The server request did not complete.'),
+          { status: response.status, code: data.error?.code }
+        ),
         response.status >= 500
           ? 'connection'
           : route === 'login'
@@ -271,6 +287,7 @@ export class Fieldnotes {
           references: null,
           referenceStatus: 'Lists are locked with this workspace.',
           draft: null,
+          outbox: [],
           records: [],
           dirty: false,
           needsLogin: true,
@@ -541,16 +558,275 @@ export class Fieldnotes {
       this.clearEditorNotice();
     });
   }
-  async refresh() {
-    if (!this.snapshot.user) return;
-    this.set({
-      records: (await all())
-        .filter((row) => row.kind === 'draft' && row.ownerId === this.snapshot.user.id)
-        .sort((a, b) => b.updated - a.updated)
+  async queueDraft() {
+    return this.exclusive(async () => {
+      const draft = this.snapshot.draft,
+        ownerId = this.snapshot.user?.id;
+      if (!draft || !ownerId) throw Error('Open your own draft before queueing.');
+      const f = draft.form,
+        refs = this.snapshot.references,
+        location = refs?.locations.find((x) => x.id === f.location);
+      if (
+        f.title.trim().length < 3 ||
+        !location?.rooms.includes(f.room) ||
+        !refs?.categories.includes(f.category)
+      )
+        throw forNotice(
+          Error(
+            'Before queueing, enter a title of at least three characters and choose a current location, room and category. You can still save an incomplete draft.'
+          ),
+          'outbox'
+        );
+      const saved = await this.save();
+      const queued = await change(
+        saved.id,
+        (current) => {
+          if (
+            !current ||
+            current.kind !== 'draft' ||
+            current.ownerId !== ownerId ||
+            current.revision !== saved.revision
+          )
+            throw Error(
+              'This draft changed in another tab. Reopen it or save a separate copy before queueing.'
+            );
+          return {
+            ...current,
+            kind: 'submission',
+            revision: current.revision + 1,
+            status: 'queued',
+            operationId: current.id,
+            queuedAt: Date.now(),
+            updated: Date.now(),
+            attempts: 0,
+            error: null,
+            receipt: null
+          };
+        },
+        ownerId
+      );
+      this.set({ draft: this.blank(), dirty: false, saveStatus: 'Not saved yet' });
+      await this.refresh();
+      this.broadcast();
+      this.notify(
+        'Snapshot committed to the outbox on this device. It has not been sent. Edit a new draft without changing the queued snapshot.',
+        'outbox',
+        queued.id
+      );
+      return queued;
     });
   }
+  async sendOne(id) {
+    return this.exclusive(async () => {
+      const ownerId = this.snapshot.user?.id;
+      if (!ownerId) throw Error('Sign in as this queued form’s original owner.');
+      if (!navigator.onLine)
+        throw forNotice(
+          Error(
+            'Offline. The immutable snapshot stays queued. Reconnect, check your session and press Send.'
+          ),
+          'outbox'
+        );
+      const leaseId = crypto.randomUUID();
+      const row = await change(
+        id,
+        (current) => {
+          if (!current || current.kind !== 'submission' || current.ownerId !== ownerId)
+            throw Error('Queued form unavailable for this account.');
+          if (current.status === 'sent') return undefined;
+          if (current.status === 'blocked')
+            throw Error(
+              'The server rejected this snapshot. Copy it to a new draft to correct it; do not reuse its operation ID for changed contents.'
+            );
+          if (current.leaseUntil > Date.now())
+            throw Error(
+              'Another view is sending this snapshot. Wait for its receipt or the two-minute lease to expire.'
+            );
+          return {
+            ...current,
+            status: 'sending',
+            leaseId,
+            leaseUntil: Date.now() + 120000,
+            attempts: current.attempts + 1,
+            error: null,
+            updated: Date.now()
+          };
+        },
+        ownerId
+      );
+      if (!row) {
+        await this.refresh();
+        return;
+      }
+      await this.refresh();
+      this.broadcast();
+      try {
+        const session = await this.api('session');
+        if (session.user?.id !== ownerId) {
+          this.set({ needsLogin: true });
+          throw Object.assign(
+            Error('Sign in again as this snapshot’s original owner before sending.'),
+            { status: 401, code: 'owner' }
+          );
+        }
+        this.set({ needsLogin: false });
+        const attachments = [];
+        for (const photo of row.photos) {
+          const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () =>
+              reject(
+                Error('The saved photo could not be read. Keep the queued original.')
+              );
+            reader.onload = () => resolve(String(reader.result).split(',')[1]);
+            reader.readAsDataURL(new Blob([photo.bytes], { type: photo.type }));
+          });
+          attachments.push({ attachmentId: photo.id, name: photo.name, base64 });
+        }
+        const result = await this.api('submissions', {
+          operationId: crypto.randomUUID(), // Exercise: retry incorrectly invents a new operation.
+          ownerId: row.ownerId,
+          form: row.form,
+          attachments
+        });
+        if (
+          typeof result.receipt !== 'string' ||
+          !/^[1-9][0-9]*$/.test(result.receipt) ||
+          result.photos !== row.photos.length ||
+          typeof result.duplicate !== 'boolean'
+        )
+          throw Error(
+            'No valid matching server receipt was received. Retry the same snapshot; the server may already have accepted it.'
+          );
+        await change(
+          id,
+          (current) => {
+            if (current?.leaseId !== leaseId || current.ownerId !== ownerId)
+              throw Error(
+                'The local send lease changed. Recheck this snapshot before retrying.'
+              );
+            return {
+              ...current,
+              status: 'sent',
+              receipt: result.receipt,
+              sentAt: Date.now(),
+              updated: Date.now(),
+              leaseUntil: 0,
+              leaseId: null,
+              error: null
+            };
+          },
+          ownerId
+        );
+        this.notify(
+          'Server receipt ' +
+            result.receipt +
+            ' committed on this device. This snapshot is sent.',
+          'outbox',
+          id
+        );
+      } catch (error) {
+        const status =
+          error.status === 401 || error.code === 'owner'
+            ? 'auth'
+            : [409, 422, 413].includes(error.status)
+              ? 'blocked'
+              : 'queued';
+        try {
+          await change(
+            id,
+            (current) =>
+              current?.leaseId === leaseId
+                ? {
+                    ...current,
+                    status,
+                    updated: Date.now(),
+                    leaseId: null,
+                    leaseUntil: 0,
+                    error: {
+                      message: error.message,
+                      code: error.code || 'unconfirmed',
+                      status: error.status || null
+                    }
+                  }
+                : undefined,
+            ownerId
+          );
+        } catch {
+          // A server commit may already exist. Never replace the payload or claim
+          // local receipt success when this transaction or owner check failed.
+          throw forNotice(
+            Error(
+              'Could not record the delivery result locally. Keep this queued snapshot. After unlocking its owner and resolving storage, retry its same operation ID after the lease expires.'
+            ),
+            'outbox'
+          );
+        }
+        throw forNotice(error, 'outbox');
+      } finally {
+        await this.refresh();
+        this.broadcast();
+      }
+    }).catch((error) => {
+      throw forNotice(error, 'outbox', id);
+    });
+  }
+  async copyQueued(id) {
+    return this.exclusive(async () => {
+      if (this.snapshot.dirty)
+        throw Error('Save current edits before opening a queued copy.');
+      const row = await read(id),
+        ownerId = this.snapshot.user?.id;
+      if (!row || row.kind !== 'submission' || row.ownerId !== ownerId)
+        throw Error('Queued snapshot unavailable for this account.');
+      this.set({
+        draft: { ...this.blank(), form: { ...row.form }, photos: row.photos },
+        dirty: true,
+        saveStatus: 'Unsaved changes'
+      });
+      this.notify(
+        'Copied to a new draft with a new ID. The original queued snapshot and its server history are unchanged.',
+        'outbox'
+      );
+    });
+  }
+  async refresh() {
+    const ownerId = this.snapshot.user?.id;
+    if (!ownerId) return;
+    const rows = (await all())
+      .filter((row) => row.ownerId === ownerId)
+      .sort((a, b) => b.updated - a.updated);
+    if (this.snapshot.user?.id !== ownerId) return;
+    this.set({
+      records: rows.filter((row) => row.kind === 'draft'),
+      outbox: rows.filter((row) => row.kind === 'submission')
+    });
+    // A matching committed receipt resolves only this snapshot's delivery guidance.
+    // Never let a different row or a successful send erase a failed-save warning.
+    if (this.snapshot.noticeFor === 'outbox' && this.snapshot.noticeRecordId) {
+      const row = rows.find(
+        (row) =>
+          row.id === this.snapshot.noticeRecordId &&
+          row.kind === 'submission' &&
+          row.status === 'sent' &&
+          row.receipt
+      );
+      if (row) {
+        const notice =
+          'Server receipt ' +
+          row.receipt +
+          ' committed on this device. This snapshot is sent.';
+        if (this.snapshot.notice !== notice) this.notify(notice, 'outbox', row.id);
+      }
+    }
+  }
   async reconcile(refresh) {
-    if (this.snapshot.busy) return;
+    if (this.snapshot.busy) {
+      // Keep a real update signal until the receiving operation finishes.
+      // Owner polling alone does not reload outbox/reference summaries.
+      this.reconcilePending ||= refresh;
+      return;
+    }
     const owner = await read('device-owner');
     if (!this.snapshot.user) {
       this.set({ logoutPending: Boolean(owner?.locked && owner.logoutPending) });
@@ -580,6 +856,7 @@ export class Fieldnotes {
         references: null,
         referenceStatus: 'Lists are locked with this workspace.',
         draft: null,
+        outbox: [],
         records: [],
         dirty: false,
         needsLogin: true,

@@ -69,12 +69,12 @@ function App() {
   );
   return (
     <main>
-      <p className="eyebrow">FIELDNOTES / PART05 / NODE + REACT</p>
-      <h1>Prepare form choices for offline work.</h1>
+      <p className="eyebrow">FIELDNOTES / PART06 / NODE + REACT</p>
+      <h1>Queue once. Retry the same snapshot.</h1>
       <p className="intro">
         Download reference lists while connected, then choose a location, room and
-        category offline. Drafts keep text and photo bytes locally; nothing uploads
-        here.
+        category offline. Freeze an explicit form and photo snapshot in the outbox, then
+        send it manually while connected. Automatic retries come later.
       </p>
       <OfflineShell />
       {!state.draft && <div role="status">{state.notice}</div>}
@@ -202,7 +202,8 @@ function App() {
                 )}
                 <p className="hint">
                   Refresh failures keep the last committed lists. A local draft may
-                  remain incomplete; server validation will be a later feature.
+                  remain incomplete; the server validates the frozen snapshot when you
+                  send it.
                 </p>
               </section>
               {state.draft && (
@@ -372,6 +373,12 @@ function App() {
                       <button type="submit">Save draft</button>
                       <button
                         type="button"
+                        onClick={() => run(() => engine.queueDraft())}
+                      >
+                        Queue immutable snapshot
+                      </button>
+                      <button
+                        type="button"
                         className="secondary"
                         onClick={() => run(() => engine.saveCopy())}
                       >
@@ -397,6 +404,62 @@ function App() {
                   </p>
                 </form>
               )}
+              <section className="panel" aria-labelledby="outbox-title">
+                <h2 id="outbox-title">Outbox</h2>
+                <p>
+                  Queued snapshots are immutable. Sending is manual in this checkpoint.
+                  A lost response can be retried with the same operation ID. Sent means
+                  a server receipt also committed locally.
+                </p>
+                <p>
+                  {state.outbox.length} snapshots ·{' '}
+                  {Math.min(shown, state.outbox.length)} shown
+                </p>
+                <ul className="drafts">
+                  {state.outbox.slice(0, shown).map((row) => (
+                    <li key={row.id} data-outbox-id={row.id}>
+                      <strong>{row.form.title}</strong>
+                      <span data-delivery-status>
+                        {row.status} · {row.photos.length} photos · {row.attempts}{' '}
+                        attempts
+                      </span>
+                      <span className="hint">Operation ID: {row.operationId}</span>
+                      {row.receipt && <span>Server receipt: {row.receipt}</span>}
+                      {row.error && <p role="status">{row.error.message}</p>}
+                      {row.status === 'sending' && (
+                        <p className="hint">
+                          If delivery was interrupted, retry after the two-minute local
+                          lease expires. The same ID prevents another server record.
+                        </p>
+                      )}
+                      <div className="actions">
+                        {row.status !== 'sent' && row.status !== 'blocked' && (
+                          <button
+                            type="button"
+                            disabled={state.busy}
+                            onClick={() => run(() => engine.sendOne(row.id))}
+                          >
+                            Send {row.form.title}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={state.busy}
+                          onClick={() => run(() => engine.copyQueued(row.id))}
+                        >
+                          Copy {row.form.title} to new draft
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {shown < state.outbox.length && (
+                  <button type="button" onClick={() => setShown((n) => n + 20)}>
+                    Show more snapshots
+                  </button>
+                )}
+              </section>
               <section className="panel" aria-labelledby="drafts-title">
                 <h2 id="drafts-title">Saved drafts</h2>
                 <label>
@@ -442,7 +505,8 @@ function App() {
       )}
       <aside>
         Clearing browser data can remove local-only drafts and photos. Saved images
-        retain their original bytes. Server delivery is a later feature.
+        retain their original bytes, including any embedded metadata. Outbox history is
+        not an external backup.
       </aside>
     </main>
   );

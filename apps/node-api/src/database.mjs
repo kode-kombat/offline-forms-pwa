@@ -12,6 +12,16 @@ export function openDatabase(filename) {
   db.pragma('foreign_keys = ON');
   db.pragma('busy_timeout = 5000');
   db.exec(`
+    CREATE TABLE IF NOT EXISTS reports(
+      id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id),
+      operation_id TEXT NOT NULL, fingerprint TEXT NOT NULL, form TEXT NOT NULL,
+      created_at TEXT NOT NULL, UNIQUE(owner_id,operation_id)
+    );
+    CREATE TABLE IF NOT EXISTS attachments(
+      id INTEGER PRIMARY KEY, report_id INTEGER NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
+      attachment_id TEXT NOT NULL, name TEXT NOT NULL, media_type TEXT NOT NULL,
+      bytes BLOB NOT NULL, UNIQUE(report_id,attachment_id)
+    );
     CREATE TABLE IF NOT EXISTS users(
       id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL,
       salt TEXT NOT NULL, verifier TEXT NOT NULL

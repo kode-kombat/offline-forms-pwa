@@ -3,6 +3,8 @@ import session from 'express-session';
 import { csrfSync } from 'csrf-sync';
 import { rateLimit } from 'express-rate-limit';
 import path from 'node:path';
+import { LOOKUPS } from './reference-data.mjs';
+import { mountSubmissions } from './submissions.mjs';
 import { openDatabase, seedDemo, authenticate, SQLiteSessions } from './database.mjs';
 
 export function createApp(options = {}) {
@@ -20,6 +22,7 @@ export function createApp(options = {}) {
   if (demo) seedDemo(db);
   const store = new SQLiteSessions(db),
     app = express();
+  app.locals.db = db;
   app.locals.close = () => {
     store.close();
     db.close();
@@ -36,24 +39,30 @@ export function createApp(options = {}) {
     res.json({ status: 'ok', backend: 'node-express', contractVersion: '1' })
   );
   app.use('/api', (req, res, next) => {
-    const method = {
-      '/session': 'GET',
-      '/login': 'POST',
-      '/logout': 'POST',
-      '/lookups': 'GET'
-    }[req.path];
+    const method =
+      {
+        '/session': 'GET',
+        '/login': 'POST',
+        '/logout': 'POST',
+        '/lookups': 'GET',
+        '/submissions': 'GET, POST'
+      }[req.path] ||
+      (/^\/submissions\/\d+\/photos\/[a-f0-9-]+$/i.test(req.path) ? 'GET' : null);
     if (!method)
       return res
         .status(404)
         .json({ error: { code: 'not_found', message: 'Unknown API endpoint.' } });
-    if (req.method !== method)
+    if (!method.split(', ').includes(req.method))
       return res
         .set('Allow', method)
         .status(405)
         .json({ error: { code: 'method', message: 'Method not allowed.' } });
     next();
   });
-  app.use('/api', express.json({ limit: '16kb' }));
+  const smallJSON = express.json({ limit: '16kb' });
+  app.use('/api', (req, res, next) =>
+    req.path === '/submissions' ? next() : smallJSON(req, res, next)
+  );
   app.use(
     '/api',
     session({
@@ -131,19 +140,10 @@ export function createApp(options = {}) {
       return res.status(401).json({
         error: { code: 'sign_in', message: 'Sign in before reading protected data.' }
       });
-    res.json({
-      version: '1',
-      locations: [
-        { id: 'hall', name: 'Community hall', rooms: ['Main room', 'Kitchen'] },
-        {
-          id: 'library',
-          name: 'Neighborhood library',
-          rooms: ['Reading room', 'Entrance']
-        }
-      ],
-      categories: ['Lighting', 'Water leak', 'Access', 'Other']
-    });
+    res.json(LOOKUPS);
   });
+  mountSubmissions(app, db, options.beforeAcknowledgement);
+
   if (staticRoot) {
     app.use((_req, res, next) => {
       res.set(
