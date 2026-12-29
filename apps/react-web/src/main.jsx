@@ -132,7 +132,7 @@ function App() {
                   className="panel"
                   onSubmit={(event) => {
                     event.preventDefault();
-                    engine.notify('Exercise: connect submit to local save.');
+                    run(() => engine.saveDraft());
                   }}
                 >
                   <fieldset disabled={state.busy}>
