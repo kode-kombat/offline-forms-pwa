@@ -1,6 +1,6 @@
 # 08. Build a manual sync dashboard
 
-[All lessons](../../README.md) · [Video and article](https://kodekombat.com/learn/pwa-manual-sync-dashboard) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/08-sync-start...node-react/08-sync-end)
+[All lessons](../../README.md) · [Video and article](https://kodekombat.com/posts/pwa-manual-sync-dashboard) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/08-sync-start-v0.1.2...node-react/08-sync-end-v0.1.2)
 
 ## Start here
 

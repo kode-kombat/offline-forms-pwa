@@ -1,6 +1,6 @@
 # 01. Persistent login
 
-[All lessons](../../README.md) · [Video and article](https://kodekombat.com/learn/pwa-persistent-login-node) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/01-auth-start...node-react/01-auth-end)
+[All lessons](../../README.md) · [Video and article](https://kodekombat.com/posts/pwa-persistent-login-node) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/01-auth-start-v0.1.0...node-react/01-auth-end-v0.1.1)
 
 ## Start here
 
