@@ -1,0 +1,1370 @@
+diff --git a/README.md b/README.md
+index d82f0c4..c0cd732 100644
+--- a/README.md
++++ b/README.md
+@@ -1,32 +1,36 @@
+-> Corrected checkpoint: `node-react/07-retries-start-v0.1.2`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
++> Corrected checkpoint: `node-react/07-retries-end-v0.1.2`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
+ 
+-# Part06 — Queue an immutable offline form and retry without duplicates
++# Part07 — Retry frozen offline forms after reopening
+ 
+-A standalone Node22.19/Express5 + React19/Vite8 checkpoint. Includes login, protected reference lists, public offline reopening and explicit text/photo draft saves from earlier parts. Node/React source passed bounded independent local technical review. Source delivery, teaching script, video and hosting are separate checks; no finished collection, other stack pairing or production-hosting claim.
++Node22.19/Express5 + React19/Vite8. Starts from the reviewed manual outbox0037b6f. This source adds saved retry deadlines, automatic delivery while the page can run, persisted pause/resume and Retry-After handling. The45file source passed bounded independent local technical review. Source delivery, teaching/movie, hosting and the full collection are separate checks. Other collection editions are unfinished.
+ 
+ ```sh
+ nvm use
+ npm ci
+ npm test
++npm run test:scheduler
+ npm run build
+ SEED_DEMO=1 SERVE_WEB=1 npm run start:api
+ ```
+ 
+-Open http://127.0.0.1:54260. If running another local reference, use an available `PORT` and open that origin. Fictional localhost fixtures: Holmes or Watson / community-demo-2026. Never seed/reuse these passwords in public hosting. This public teaching app permits one original local account: signing out locks it; signing in as a different account does not transfer its saved data.
++Open http://127.0.0.1:54260 or set a separate available PORT. Synthetic localhost Holmes / community-demo-2026 is a disposable fixture; never seed these credentials publicly. Full workspace npm ci is required. Normal server passes no transport-failure hook. Earlier auth, public offline shell, text/photo drafts and protected dependent references are included; no previous videos or purchase required.
+ 
+-For separate development processes use `npm run dev:api` plus `npm run dev:web`; the Vite proxy preserves Host. For the built offline behaviour use the server above. Public shell readiness, committed reference choices, local draft status, cookie authority and confirmed upload receipts are separate states.
++Download lists while connected, wait for public offline readiness, fill a valid title/location/room/category and optionally attach original test image bytes. Queue explicitly freezes that accepted draft revision/operation ID and opens a separate editor. Saving a draft alone does not queue or send it.
+ 
+-1. Sign in, wait for public offline readiness and Download reference lists.
+-2. Fill a title (at least3 characters), location/room/category and notes. Optionally choose the supplied original `tests/fixtures/entrance-light.png`. Save incomplete drafts whenever useful; photo selection/removal needs explicit save.
+-3. Disconnect with your browser's Network Offline controls in a disposable profile. Press **Queue immutable snapshot**. This saves then atomically converts the accepted original-owner draft revision into an outbox record with a stable operation ID and original image bytes. A new blank editor is separate from that frozen snapshot. Queueing is not sending.
+-4. Reload offline. The queued snapshot remains. Editing another draft cannot mutate it. Browser storage is not an external backup and may be evicted or cleared.
+-5. Reconnect, Check server session and press **Send <title>**. This checkpoint sends manually; it does not auto-send on login, online events, a timer or in a closed phone. After an expired session, sign in as the original owner and press Send again. Automatic retries and renewed sessions are later features.
+-6. An interrupted acknowledgement can mean the server already saved the report. Retry the unchanged operation ID: Node returns its existing receipt. Sent means that receipt also committed locally. A temporary two-minute local send lease reduces simultaneous tab sends; the server's unique owner/operation key supplies final duplicate protection. After an interrupted tab, wait for the lease to expire before manual retry.
+-7.422 or409 blocks that frozen snapshot. Use **Copy … to new draft**, correct the values and explicitly queue a new ID. The rejected original remains in history. Do not change the old payload while reusing its ID. Copies are unsaved until Save/Queue completes.
++Automatic sync is enabled by default for queued forms while this app can run. The original server account must be checked. A background send does not disable your separate draft editor. A timer is opportunistic: browsers/phones can suspend or close pages; reopening reconciles persisted due dates and expired leases. No closed-phone or precise background timing guarantee.
+ 
+-The receipt list is bounded to100 per server page and provides nextBefore. Local draft/outbox lists load compact summaries without image bytes/notes and show20 at a time; this is not an arbitrary-scale certification. Photos are original bytes with metadata,4 JPEG/PNG/WebP,2MiB each,6MiB total,12MP each; the server independently decodes and rejects animated/multi-page files. Transport is one bounded JSON/base64 request and atomic SQLite storage, not resumable multipart.
++Retryable failures preserve immutable owner/ID/form/photo bytes and store a concrete nextAttemptAt in IndexedDB. Exponential backoff starts around5seconds, adds jitter and caps the client-generated delay at15minutes. Valid server Retry-After seconds/HTTP-date can require a longer wait; manual Send also respects that minimum. Manual Send may bypass an ordinary client-generated backoff. Deadlines use the device clock; they are not server authority.
++
++A two-minute original-owner lease coordinates views; server owner/operation uniqueness is final duplicate protection. If a page disappears after the server accepted, reopening retries the same ID after its lease expires and recovers the existing receipt. Sent requires local receipt transaction completion. Unreadable responses remain unconfirmed. Queue lists use compact summaries rather than reading all image bytes.
++
++Use the Automatic sync checkbox to persist pause/resume. The preference shows Saving until its transaction commits and rolls back visibly on failure. Pause prevents the next automatic lease; an already-started request may finish. Another view's stored pause is checked in the same IndexedDB transaction as an automatic claim, even if its message was missed. Manual Send remains available when paused.
++
++401/owner failures stop a row in auth;422/409/413 block it. Automatic retry does not repeatedly submit terminal rows. In this checkpoint an auth row remains manual after original-owner login; later renewed-session recovery adds automatic resumption. Rejected contents need a new corrected draft/ID. Do not change a frozen retry body or remove original history.
++
++Background receipt/error guidance preserves unrelated save failures. Error details and next eligible automatic time stay on the affected row; preference persistence has its own status. Failed draft saves must stay open with text intact. Browser data can be removed/evicted; it is not an external backup or local encryption.
+ 
+ ```sh
++npm run test:browser:retries
+ npm run test:browser:outbox
+ npm run test:browser:references
+ npm run test:browser:photos
+@@ -35,6 +39,6 @@ npm run test:browser:storage
+ npm run test:browser:shell
+ ```
+ 
+-The browser suites use installed Chrome/Playwright and disposable data at390/1440. They are bounded local checks, not physical-phone/Safari/background delivery certification. API tests create temporary/in-memory databases; include real socket loss after commit, simultaneous duplicate/image requests, scoped photo recovery and a real SQL failure on the second attachment. Session/database files stay in ignored `.local`; do not distribute them. See `packages/contracts/README.md` for implemented endpoints and boundaries.
++Current author retry journeys cover automatic first send, real503/Retry-After minimum, exact deadline across reload, original-ID duplicate recovery, editable dirty draft during held delivery, failed-save warning preservation, persisted pause and failed preference commit, auth/validation stops, accepted abandoned lease and two views. Manual-outbox journeys use the real persisted pause to retain earlier feature coverage. These are actual disposable local Chrome390/1440 fixtures, not physical-device/Safari/exhaustive event-order certification. The technical review is bounded to the exact source and its documented fixtures; it is not owner approval.
+ 
+-For production a stable secret, HTTPS, actual persistent database storage, user provisioning and deployment verification are required. The dedicated real Node HTTPS deployment lesson comes later. One planned Gumroad collection will include all approved backend/frontend editions plus multiple-account support; none is claimed complete here and this public source has no purchase-only missing implementation.
++Images remain original bytes/metadata:4 JPEG/PNG/WebP,2MiB each,6MiB total,12MP each; server validates actual decode and rejects animated/multi-page inputs. Transport is bounded JSON/base64 with atomic SQLite report/photo writes, not resumable multipart. Real HTTPS/persistent-server deployment and other product editions are later work. No owner, narration or publication approval.
+diff --git a/apps/react-web/src/main.jsx b/apps/react-web/src/main.jsx
+index fd1ceb4..1fbab23 100644
+--- a/apps/react-web/src/main.jsx
++++ b/apps/react-web/src/main.jsx
+@@ -69,12 +69,12 @@ function App() {
+   );
+   return (
+     <main>
+-      <p className="eyebrow">FIELDNOTES / PART06 / NODE + REACT</p>
+-      <h1>Queue once. Retry the same snapshot.</h1>
++      <p className="eyebrow">FIELDNOTES / PART07 / NODE + REACT</p>
++      <h1>Retries that survive reopening.</h1>
+       <p className="intro">
+         Download reference lists while connected, then choose a location, room and
+         category offline. Freeze an explicit form and photo snapshot in the outbox, then
+-        send it manually while connected. Automatic retries come later.
++        retry it while this app can run. Pause automatic sync whenever needed.
+       </p>
+       <OfflineShell />
+       {!state.draft && <div role="status">{state.notice}</div>}
+@@ -172,6 +172,36 @@ function App() {
+                   </button>
+                 </div>
+               </section>
++              <section className="panel" aria-labelledby="sync-title">
++                <h2 id="sync-title">Automatic delivery</h2>
++                <label className="check-label">
++                  <input
++                    type="checkbox"
++                    checked={state.syncEnabled}
++                    disabled={state.busy}
++                    onChange={(event) =>
++                      run(() => engine.setAutomatic(event.target.checked))
++                    }
++                  />
++                  Automatic sync while this app is open
++                </label>
++                <p role="status" className="hint" data-sync-status>
++                  {state.syncStatus}
++                </p>
++                <p role="status" className="hint" data-sync-preference>
++                  {state.syncPreferenceStatus}
++                </p>
++                {state.deliveryBusy && (
++                  <p role="status">
++                    Sending a frozen snapshot. You can keep editing this draft.
++                  </p>
++                )}
++                <p className="hint">
++                  Retry deadlines are saved on this device. Pausing prevents the next
++                  automatic attempt; an in-flight send may finish. Phones and browsers
++                  may suspend this app, so closed-app delivery timing is not guaranteed.
++                </p>
++              </section>
+               <section className="panel" aria-labelledby="reference-title">
+                 <h2 id="reference-title">Prepare offline choices</h2>
+                 <p>
+@@ -407,9 +437,9 @@ function App() {
+               <section className="panel" aria-labelledby="outbox-title">
+                 <h2 id="outbox-title">Outbox</h2>
+                 <p>
+-                  Queued snapshots are immutable. Sending is manual in this checkpoint.
+-                  A lost response can be retried with the same operation ID. Sent means
+-                  a server receipt also committed locally.
++                  Queued snapshots are immutable. Automatic retries use saved deadlines
++                  while this app can run. A lost response can be retried with the same
++                  operation ID. Sent means a server receipt also committed locally.
+                 </p>
+                 <p>
+                   {state.outbox.length} snapshots ·{' '}
+@@ -424,19 +454,28 @@ function App() {
+                         attempts
+                       </span>
+                       <span className="hint">Operation ID: {row.operationId}</span>
++                      {row.status === 'queued' && (
++                        <span className="hint" data-next-attempt>
++                          {row.nextAttemptAt > 0
++                            ? 'Next eligible automatic attempt: ' +
++                              new Date(row.nextAttemptAt).toLocaleString()
++                            : 'Ready for a connected send.'}
++                        </span>
++                      )}
+                       {row.receipt && <span>Server receipt: {row.receipt}</span>}
+                       {row.error && <p role="status">{row.error.message}</p>}
+                       {row.status === 'sending' && (
+                         <p className="hint">
+-                          If delivery was interrupted, retry after the two-minute local
+-                          lease expires. The same ID prevents another server record.
++                          After an interrupted view, the same snapshot can retry after
++                          its local lease expires. The same ID prevents another server
++                          record.
+                         </p>
+                       )}
+                       <div className="actions">
+                         {row.status !== 'sent' && row.status !== 'blocked' && (
+                           <button
+                             type="button"
+-                            disabled={state.busy}
++                            disabled={state.busy || state.deliveryBusy}
+                             onClick={() => run(() => engine.sendOne(row.id))}
+                           >
+                             Send {row.form.title}
+diff --git a/apps/react-web/src/style.css b/apps/react-web/src/style.css
+index 290fd58..ccec86f 100644
+--- a/apps/react-web/src/style.css
++++ b/apps/react-web/src/style.css
+@@ -247,3 +247,14 @@ select {
+   min-width: 0;
+   overflow-wrap: anywhere;
+ }
++
++.check-label {
++  display: flex;
++  align-items: center;
++  gap: 0.7rem;
++}
++.check-label input[type='checkbox'] {
++  width: 1.25rem;
++  height: 1.25rem;
++  flex: 0 0 auto;
++}
+diff --git a/docs/IMPLEMENTATION.md b/docs/IMPLEMENTATION.md
+index edf1da5..51686fc 100644
+--- a/docs/IMPLEMENTATION.md
++++ b/docs/IMPLEMENTATION.md
+@@ -1,13 +1,13 @@
+-# Checkpoint06 implementation and boundaries
++# Checkpoint07 retry scheduling
+ 
+-`Fieldnotes.queueDraft()` first commits the current draft, then uses one original-owner guarded read/write IndexedDB transaction to check kind/owner/revision and convert that same record to kind=submission. Its stable id becomes operationId. The form and original photo ArrayBuffers are preserved. UI state changes to a new blank draft only after transaction completion. Another tab's stale editor cannot overwrite the queued row; a separate copy gets a new ID.
++`retry.js` calculates one concrete jittered exponential deadline per failed attempt and parses Retry-After seconds/HTTP-date. That deadline is written with the row's status/error/lease release; reopening uses it directly, never starts a new countdown from now. Server minimum may exceed the capped client delay. Device clock changes affect absolute timers. Authentication is always server-owned.
+ 
+-`sendOne()` acquires an original-owner guarded lease, checks the actual server account, encodes stored photo bytes with FileReader and sends the immutable payload. It does not rebuild it from the current editor. Status, attempt count, lease and errors can change; owner, operation ID, form and photos do not. Two-minute leases bound abandoned-tab waiting; exactly one server row depends on SQLite uniqueness, not the client lease or a button state.
++`tick` runs opportunistically from the active page timer and online/visible reconciliation. It selects due queued rows or expired abandoned sending leases; auth/blocked/sent are excluded. It never changes immutable owner/ID/form/photo data. When original authority is unverified, probes are throttled; no original-owner identity means no upload. The backend checks cookie owner, CSRF and current choices again.
+ 
+-The API validates the cookie owner, body shape, limits, current location/room/category, file bytes and full decode, then stores report plus all attachments in one SQL transaction. It rechecks owner/operation uniqueness after asynchronous decode. Existing identical payloads return the same receipt; changed payloads conflict409. SHA256 is used only as a deterministic request fingerprint with established Node APIs. It is not an authentication token or a claim of encryption.
++Delivery has a separate in-process flag from local editor transactions, so background network waits do not disable typing/saving a different draft. Each send still acquires a persistent owner-scoped lease in IndexedDB. Automatic claims also inspect the persisted sync preference in that same transaction. A concurrent pause prevents subsequent automatic claims; an already-acquired request may finish. Unique server owner/operation key and exact request fingerprint remain final duplicate protection.
+ 
+-Only a valid receipt plus matching photo count is accepted. Local Sent status waits for the receipt's IndexedDB transaction to complete. Failed local receipt storage, a lost response or a rejected owner update must preserve the original operation for safe retry.401 requires original-owner sign-in;422/409/413 block an immutable snapshot and require a corrected new draft. Other failures retain a retryable queue entry. Manual actions only: the later retry and session-recovery lessons supply scheduling/renewal. Existing public-cache and local-lock boundaries remain.
++`sync-settings:<ownerId>` contains only the original owner, boolean preference and timestamps. The checkbox may reflect a pending intent immediately, but a separate status reports Saving, confirmed transaction completion, or failed persistence with previous mode restored. Scheduler status and preference error status are separate so an unrelated delivery cannot hide a failed preference save. Existing save/reference/session warning scopes remain.
+ 
+-The factory-only acknowledgement hook lets an isolated test sever real sockets after SQL commit (including transparent duplicate acknowledgements). The normal server never installs the hook. There are no public fault routes. A browser may transparently retry transport; this must still return one receipt. Test code uses real local databases/browser contexts and explicit failure injection, not hand-drawn output.
++Retryable network/5xx/rate failures retain the original row and persisted next time.429/503 retry hints are honored as lower bounds.401/owner and terminal validation stop automatic row repetition. No automatic auth-row resumption until the later session-recovery feature. Manual actions respect a server hint but may override client backoff. Local storage trouble backs off live delivery checks rather than spinning every timer tick. A server acceptance followed by a lost acknowledgement/local receipt failure must retry the unchanged operation.
+ 
+-Reference shape bounds, readable retained values, independent notice recovery, photo-selection atomicity, preview cleanup, IDB opener recovery, safe worker updates and stale-draft protection remain prerequisites. No local encryption, cross-account switching, arbitrary-scale or production-deployment claim. Other collection editions remain unimplemented in this checkpoint.
++Tests deliberately use actual temporary Node/SQLite/Chrome, a real503 acknowledgement response, held real requests, storage exceptions and explicit abandoned-lease fixtures. Report fixture scope honestly; an injected lease is not a claim a physical phone was suspended. No service-worker-only background uploader, closed-phone deadline, unlimited storage or cross-account switching is implemented here. The exact source has a bounded independent technical pass; delivery, teaching/media and publication remain separate.
+diff --git a/package.json b/package.json
+index 5c235ef..11132f5 100644
+--- a/package.json
++++ b/package.json
+@@ -22,6 +22,8 @@
+     "test:browser:photos": "npm run build && node tests/photos-browser.cjs",
+     "test:browser:references": "npm run build && node tests/references-browser.cjs && node tests/reference-recovery-browser.cjs",
+     "test:browser:outbox": "npm run build && node tests/outbox-browser.cjs && node tests/outbox-concurrency-browser.cjs",
++    "test:scheduler": "node --test tests/retry-schedule.test.mjs",
++    "test:browser:retries": "npm run build && node tests/retries-browser.cjs",
+     "test:browser:navigation": "npm run build && node tests/navigation-browser.cjs"
+   },
+   "devDependencies": {
+diff --git a/packages/contracts/README.md b/packages/contracts/README.md
+index 61dafdb..3a59222 100644
+--- a/packages/contracts/README.md
++++ b/packages/contracts/README.md
+@@ -1,6 +1,6 @@
+-# API contract: implemented Node checkpoint06
++# API contract: Node checkpoint07
+ 
+-This document describes the Node/Express implementation in this checkpoint. Other backends/frontends and the advertised nine pairings have **not** been implemented or verified here. A schema or this document alone does not establish interoperability. Full-account switching, automatic retries and renewed-session recovery are later work.
++This document describes the Node/Express implementation in this checkpoint. Other backends/frontends and the advertised nine pairings have **not** been implemented or verified here. A schema or this document alone does not establish interoperability. Full-account switching and renewed-session recovery remain later work. The client retry implementation has a bounded local technical pass; the wire endpoints below retain checkpoint06 shape. Valid Retry-After on429/503 is used as a stored lower bound by the client.
+ 
+ All endpoints share the app's origin. Protected responses use Cache-Control: no-store and stay outside the public worker cache. Session identity comes from the HttpOnly, SameSite=Lax cookie. Mutations require the current X-CSRF-Token from session/login responses; a supplied Origin must match the app's expected origin. The browser sends credentials same-origin. Server cookies are Secure in configured production mode.
+ 
+diff --git a/packages/offline-core/engine.js b/packages/offline-core/engine.js
+index 446375d..8496ffe 100644
+--- a/packages/offline-core/engine.js
++++ b/packages/offline-core/engine.js
+@@ -2,6 +2,7 @@ import { all, read, put, change, putReferenceSet } from './storage.js';
+ import { parseReferenceData } from './references.js';
+ import { withIdentityLock } from './identity.js';
+ import { preparePhotos } from './photos.js';
++import { nextAttempt, parseRetryAfter, due } from './retry.js';
+ 
+ const empty = () => ({ title: '', notes: '', location: '', room: '', category: '' });
+ const forNotice = (error, noticeFor, noticeRecordId = null) =>
+@@ -19,6 +20,10 @@ export class Fieldnotes {
+       draft: null,
+       dirty: false,
+       busy: false,
++      deliveryBusy: false,
++      syncEnabled: true,
++      syncPreferenceStatus: '',
++      syncStatus: 'Automatic sync waits for the original server account.',
+       saveStatus: 'Not saved yet',
+       notice: '',
+       noticeFor: null,
+@@ -99,7 +104,34 @@ export class Fieldnotes {
+         'connection'
+       );
+     }
+-    const data = await response.json();
++    if (response.status === 401 && route !== 'login') this.set({ needsLogin: true });
++    const retryAfterAt = [429, 503].includes(response.status)
++      ? parseRetryAfter(response.headers.get('Retry-After'))
++      : null;
++    let data;
++    try {
++      data = await response.json();
++    } catch {
++      throw forNotice(
++        Object.assign(
++          Error(
++            'The server response could not be read. Delivery is unconfirmed; keep the original snapshot.'
++          ),
++          { status: response.status, code: 'unexpected_response', retryAfterAt }
++        ),
++        'connection'
++      );
++    }
++    if (!data || typeof data !== 'object' || Array.isArray(data))
++      throw forNotice(
++        Object.assign(
++          Error(
++            'The server returned an invalid API response. Keep the unchanged snapshot for retry.'
++          ),
++          { status: response.status, code: 'unexpected_response', retryAfterAt }
++        ),
++        'connection'
++      );
+     if (data.csrfToken) this.csrf = data.csrfToken;
+     if (!response.ok) {
+       if (
+@@ -114,7 +146,7 @@ export class Fieldnotes {
+       throw forNotice(
+         Object.assign(
+           Error(data.error?.message || 'The server request did not complete.'),
+-          { status: response.status, code: data.error?.code }
++          { status: response.status, code: data.error?.code, retryAfterAt }
+         ),
+         response.status >= 500
+           ? 'connection'
+@@ -140,15 +172,27 @@ export class Fieldnotes {
+         })
+       );
+       if (!this.timer) {
+-        this.timer = setInterval(() => this.safe(() => this.reconcile(false)), 1000);
++        this.timer = setInterval(
++          () =>
++            this.safe(async () => {
++              await this.reconcile(false);
++              await this.tick();
++            }),
++          1000
++        );
+         this.online = () =>
+           this.safe(async () => {
+             await this.flushLogout();
+             await this.checkSession();
++            await this.tick();
+           });
+         this.offline = () => this.set({ needsLogin: true });
+         this.visible = () => {
+-          if (!document.hidden) this.safe(() => this.reconcile(true));
++          if (!document.hidden)
++            this.safe(async () => {
++              await this.reconcile(true);
++              await this.tick();
++            });
+         };
+         addEventListener('offline', this.offline);
+         addEventListener('online', this.online);
+@@ -199,6 +243,7 @@ export class Fieldnotes {
+     this.set({ user, needsLogin: !authenticated, logoutPending: false });
+     await this.refresh();
+     await this.loadReferences();
++    await this.loadSyncSettings();
+     if (!active) {
+       const latest = this.snapshot.records[0],
+         row = latest ? await read(latest.id) : null;
+@@ -599,6 +644,8 @@ export class Fieldnotes {
+             queuedAt: Date.now(),
+             updated: Date.now(),
+             attempts: 0,
++            nextAttemptAt: 0,
++            retryNotBefore: 0,
+             error: null,
+             receipt: null
+           };
+@@ -616,8 +663,8 @@ export class Fieldnotes {
+       return queued;
+     });
+   }
+-  async sendOne(id) {
+-    return this.exclusive(async () => {
++  async sendOne(id, { automatic = false } = {}) {
++    return this.deliver(async () => {
+       const ownerId = this.snapshot.user?.id;
+       if (!ownerId) throw Error('Sign in as this queued form’s original owner.');
+       if (!navigator.onLine)
+@@ -634,6 +681,13 @@ export class Fieldnotes {
+           if (!current || current.kind !== 'submission' || current.ownerId !== ownerId)
+             throw Error('Queued form unavailable for this account.');
+           if (current.status === 'sent') return undefined;
++          if (current.retryNotBefore > Date.now())
++            throw Error(
++              'The server requested a wait until ' +
++                new Date(current.retryNotBefore).toLocaleString() +
++                '. The unchanged snapshot stays queued.'
++            );
++          if (automatic && !due(current)) return undefined;
+           if (current.status === 'blocked')
+             throw Error(
+               'The server rejected this snapshot. Copy it to a new draft to correct it; do not reuse its operation ID for changed contents.'
+@@ -652,9 +706,11 @@ export class Fieldnotes {
+             updated: Date.now()
+           };
+         },
+-        ownerId
++        ownerId,
++        automatic
+       );
+       if (!row) {
++        await this.loadSyncSettings();
+         await this.refresh();
+         return;
+       }
+@@ -713,16 +769,17 @@ export class Fieldnotes {
+               updated: Date.now(),
+               leaseUntil: 0,
+               leaseId: null,
+-              error: null
++              error: null,
++              nextAttemptAt: null,
++              retryNotBefore: 0
+             };
+           },
+           ownerId
+         );
+-        this.notify(
++        this.deliveryNotice(
+           'Server receipt ' +
+             result.receipt +
+             ' committed on this device. This snapshot is sent.',
+-          'outbox',
+           id
+         );
+       } catch (error) {
+@@ -732,6 +789,9 @@ export class Fieldnotes {
+             : [409, 422, 413].includes(error.status)
+               ? 'blocked'
+               : 'queued';
++        error.deliveryAttemptRecorded = true;
++        const retryAt =
++          status === 'queued' ? nextAttempt(row.attempts, error.retryAfterAt) : null;
+         try {
+           await change(
+             id,
+@@ -743,6 +803,8 @@ export class Fieldnotes {
+                     updated: Date.now(),
+                     leaseId: null,
+                     leaseUntil: 0,
++                    nextAttemptAt: retryAt,
++                    retryNotBefore: status === 'queued' ? error.retryAfterAt || 0 : 0,
+                     error: {
+                       message: error.message,
+                       code: error.code || 'unconfirmed',
+@@ -771,6 +833,166 @@ export class Fieldnotes {
+       throw forNotice(error, 'outbox', id);
+     });
+   }
++  async deliver(fn) {
++    if (this.deliveryActive)
++      throw Error('Another snapshot is being sent. You can keep editing this draft.');
++    this.deliveryActive = true;
++    this.set({ deliveryBusy: true });
++    try {
++      return await fn();
++    } finally {
++      this.deliveryActive = false;
++      this.set({ deliveryBusy: false });
++    }
++  }
++  deliveryNotice(message, id) {
++    if (
++      !this.snapshot.notice ||
++      (this.snapshot.noticeFor === 'outbox' && this.snapshot.noticeRecordId === id)
++    )
++      this.notify(message, 'outbox', id);
++  }
++  syncHint(message) {
++    if (this.snapshot.syncStatus !== message) this.set({ syncStatus: message });
++  }
++  async loadSyncSettings() {
++    const ownerId = this.snapshot.user?.id;
++    if (!ownerId) return;
++    const saved = await read('sync-settings:' + ownerId);
++    if (this.snapshot.user?.id !== ownerId) return;
++    const enabled =
++      !saved ||
++      (saved.kind === 'sync-settings' &&
++        saved.ownerId === ownerId &&
++        saved.enabled === true);
++    this.set({ syncEnabled: enabled });
++    if (!enabled)
++      this.syncHint(
++        'Automatic sync is paused on this device. An already-started send may finish.'
++      );
++  }
++  async setAutomatic(enabled) {
++    return this.exclusive(async () => {
++      const ownerId = this.snapshot.user?.id;
++      if (!ownerId || typeof enabled !== 'boolean')
++        throw Error(
++          'Open the original owner workspace before changing automatic sync.'
++        );
++      const previous = this.snapshot.syncEnabled;
++      // Reflect the requested checkbox immediately; claim transactions still consult
++      // the committed setting. Report persistence only after its transaction completes.
++      this.set({
++        syncEnabled: enabled,
++        syncPreferenceStatus: 'Saving automatic sync preference…'
++      });
++      try {
++        await change(
++          'sync-settings:' + ownerId,
++          () => ({
++            id: 'sync-settings:' + ownerId,
++            kind: 'sync-settings',
++            ownerId,
++            enabled,
++            updated: Date.now()
++          }),
++          ownerId
++        );
++        this.set({
++          syncEnabled: enabled,
++          syncPreferenceStatus: 'Automatic sync preference saved on this device.'
++        });
++        this.syncHint(
++          enabled
++            ? 'Automatic sync is enabled while this app can run.'
++            : 'Automatic sync is paused on this device. An already-started send may finish.'
++        );
++        this.broadcast();
++        return true;
++      } catch (error) {
++        this.set({
++          syncEnabled: previous,
++          syncPreferenceStatus:
++            'Preference was not saved. The previous setting is retained. ' +
++            error.message
++        });
++        return false;
++      }
++    });
++  }
++  async tick() {
++    if (
++      this.tickBusy ||
++      this.snapshot.busy ||
++      this.deliveryActive ||
++      !this.snapshot.user ||
++      !this.snapshot.ready
++    )
++      return;
++    if (!this.snapshot.syncEnabled) {
++      this.syncHint(
++        'Automatic sync is paused on this device. An already-started send may finish.'
++      );
++      return;
++    }
++    if (!navigator.onLine) {
++      this.syncHint(
++        'Offline. Saved retry deadlines and snapshots remain on this device.'
++      );
++      return;
++    }
++    if (this.storageRetryAt > Date.now()) return;
++    const now = Date.now(),
++      ownerId = this.snapshot.user.id,
++      pending = this.snapshot.outbox
++        .filter((row) => due(row, now))
++        .sort(
++          (a, b) =>
++            (a.nextAttemptAt || 0) - (b.nextAttemptAt || 0) || a.queuedAt - b.queuedAt
++        );
++    if (!pending.length) {
++      this.syncHint(
++        'No automatic delivery is due. Saved deadlines resume when this app can run.'
++      );
++      return;
++    }
++    this.tickBusy = true;
++    try {
++      if (this.snapshot.needsLogin) {
++        if (this.sessionProbeAt > now) return;
++        this.sessionProbeAt = now + 30000;
++        try {
++          await this.checkSession();
++        } catch {}
++        if (this.snapshot.needsLogin || this.snapshot.user?.id !== ownerId) {
++          this.syncHint(
++            'Waiting for the original server account. Saved snapshots remain; sign in if requested.'
++          );
++          return;
++        }
++      }
++      this.syncHint('Sending a frozen snapshot. You can keep editing another draft.');
++      try {
++        await this.sendOne(pending[0].id, { automatic: true });
++      } catch (error) {
++        if (!error.deliveryAttemptRecorded) this.storageRetryAt = Date.now() + 30000;
++        this.deliveryNotice(error.message, pending[0].id);
++      }
++    } finally {
++      this.tickBusy = false;
++      if (!this.snapshot.syncEnabled)
++        this.syncHint(
++          'Automatic sync is paused on this device. An already-started send may finish.'
++        );
++      else if (this.snapshot.needsLogin)
++        this.syncHint(
++          'Waiting for the original server account. Saved snapshots remain; sign in if requested.'
++        );
++      else
++        this.syncHint(
++          'Delivery check finished. Saved snapshots and retry deadlines are shown below.'
++        );
++    }
++  }
+   async copyQueued(id) {
+     return this.exclusive(async () => {
+       if (this.snapshot.dirty)
+@@ -817,6 +1039,16 @@ export class Fieldnotes {
+           row.receipt +
+           ' committed on this device. This snapshot is sent.';
+         if (this.snapshot.notice !== notice) this.notify(notice, 'outbox', row.id);
++      } else {
++        const failed = rows.find(
++          (row) =>
++            row.id === this.snapshot.noticeRecordId &&
++            row.kind === 'submission' &&
++            ['queued', 'auth', 'blocked'].includes(row.status) &&
++            row.error?.message
++        );
++        if (failed && this.snapshot.notice !== failed.error.message)
++          this.notify(failed.error.message, 'outbox', failed.id);
+       }
+     }
+   }
+@@ -868,6 +1100,7 @@ export class Fieldnotes {
+     } else if (refresh) {
+       await this.refresh();
+       await this.loadReferences();
++      await this.loadSyncSettings();
+     }
+   }
+   dispose() {
+diff --git a/packages/offline-core/retry.js b/packages/offline-core/retry.js
+new file mode 100644
+index 0000000..ae30539
+--- /dev/null
++++ b/packages/offline-core/retry.js
+@@ -0,0 +1,53 @@
++// Delivery timing uses the device clock, not an authentication or encryption primitive.
++export const RETRY_BASE_MS = 5000;
++export const RETRY_CAP_MS = 15 * 60 * 1000;
++const MAX_DATE = 8640000000000000;
++export function parseRetryAfter(value, now = Date.now()) {
++  if (typeof value !== 'string' || value.length > 200) return null;
++  const text = value.trim();
++  if (!text) return null;
++  const date = /^\d+$/.test(text)
++    ? now + Number(text) * 1000
++    : /^[A-Za-z]{3,9}[ ,]/.test(text)
++      ? Date.parse(text)
++      : NaN;
++  return Number.isFinite(date) && date >= 0 && date <= MAX_DATE
++    ? Math.max(now, date)
++    : null;
++}
++export function nextAttempt(
++  attempts,
++  serverNotBefore = null,
++  now = Date.now(),
++  random = Math.random
++) {
++  if (!Number.isFinite(now) || now < 0 || now > MAX_DATE - RETRY_CAP_MS)
++    throw Error('Check the device clock before scheduling delivery.');
++  const exponent = Math.max(0, Math.min(8, Math.floor(Number(attempts) || 1) - 1));
++  const base = Math.min(RETRY_CAP_MS, RETRY_BASE_MS * 2 ** exponent);
++  const sample = Number(random());
++  const fraction = Number.isFinite(sample) ? Math.max(0, Math.min(1, sample)) : 0.5;
++  const delay = Math.max(
++    1000,
++    Math.min(RETRY_CAP_MS, Math.floor(base * (0.8 + 0.4 * fraction)))
++  );
++  return Math.max(
++    now + delay,
++    Number.isFinite(serverNotBefore) &&
++      serverNotBefore >= now &&
++      serverNotBefore <= MAX_DATE
++      ? serverNotBefore
++      : 0
++  );
++}
++export function due(row, now = Date.now()) {
++  if (row.kind !== 'submission' || row.leaseUntil > now) return false;
++  if (row.status === 'sending') return true; // Expired abandoned lease, same immutable ID.
++  return (
++    row.status === 'queued' &&
++    (row.nextAttemptAt == null ||
++      (Number.isFinite(row.nextAttemptAt) &&
++        row.nextAttemptAt >= 0 &&
++        row.nextAttemptAt <= now))
++  );
++}
+diff --git a/packages/offline-core/storage.js b/packages/offline-core/storage.js
+index 442024a..25e28cc 100644
+--- a/packages/offline-core/storage.js
++++ b/packages/offline-core/storage.js
+@@ -63,7 +63,7 @@ export async function read(id) {
+     q.onerror = () => reject(q.error);
+   });
+ }
+-export async function change(id, update, ownerId = null) {
++export async function change(id, update, ownerId = null, requireAutomatic = false) {
+   const db = await database();
+   return new Promise((resolve, reject) => {
+     const tx = db.transaction(['records', 'record_summaries'], 'readwrite'),
+@@ -87,7 +87,22 @@ export async function change(id, update, ownerId = null) {
+         }
+       };
+     };
+-    if (ownerId === null) loadRecord();
++    const loadAllowed = () => {
++      if (!requireAutomatic) return loadRecord();
++      const preferences = store.get('sync-settings:' + ownerId);
++      preferences.onsuccess = () => {
++        const saved = preferences.result;
++        if (
++          !saved ||
++          (saved.kind === 'sync-settings' &&
++            saved.ownerId === ownerId &&
++            saved.enabled === true)
++        )
++          loadRecord();
++        // A paused or malformed preference does not acquire a send lease.
++      };
++    };
++    if (ownerId === null) loadAllowed();
+     else {
+       const ownerRequest = store.get('device-owner');
+       ownerRequest.onsuccess = () => {
+@@ -96,7 +111,7 @@ export async function change(id, update, ownerId = null) {
+             'This saved workspace is locked. Sign in to its account before saving.'
+           );
+           tx.abort();
+-        } else loadRecord();
++        } else loadAllowed();
+       };
+     }
+     tx.oncomplete = () => resolve(value);
+diff --git a/tests/outbox-browser.cjs b/tests/outbox-browser.cjs
+index 31a43b2..f16b0f7 100644
+--- a/tests/outbox-browser.cjs
++++ b/tests/outbox-browser.cjs
+@@ -44,6 +44,24 @@ async function login(p, user = 'Holmes') {
+   await p.getByLabel('Username', { exact: true }).fill(user);
+   await p.getByLabel('Password', { exact: true }).fill('community-demo-2026');
+   await p.getByRole('button', { name: 'Sign in', exact: true }).click();
++  if (user === 'Holmes') {
++    await p
++      .getByRole('heading', { name: 'Server session checked: ' + user, exact: true })
++      .waitFor();
++    if (
++      await p
++        .getByLabel('Automatic sync while this app is open', { exact: true })
++        .isChecked()
++    ) {
++      await p
++        .getByLabel('Automatic sync while this app is open', { exact: true })
++        .uncheck();
++      await p
++        .locator('[data-sync-status]')
++        .filter({ hasText: 'Automatic sync is paused' })
++        .waitFor();
++    }
++  }
+   try {
+     await p
+       .getByRole('heading', { name: 'Server session checked: ' + user, exact: true })
+diff --git a/tests/outbox-concurrency-browser.cjs b/tests/outbox-concurrency-browser.cjs
+index e6fb0e6..6a1f512 100644
+--- a/tests/outbox-concurrency-browser.cjs
++++ b/tests/outbox-concurrency-browser.cjs
+@@ -9,6 +9,24 @@ async function login(p, user = 'Holmes') {
+   await p.getByLabel('Username', { exact: true }).fill(user);
+   await p.getByLabel('Password', { exact: true }).fill('community-demo-2026');
+   await p.getByRole('button', { name: 'Sign in', exact: true }).click();
++  if (user === 'Holmes') {
++    await p
++      .getByRole('heading', { name: 'Server session checked: ' + user, exact: true })
++      .waitFor();
++    if (
++      await p
++        .getByLabel('Automatic sync while this app is open', { exact: true })
++        .isChecked()
++    ) {
++      await p
++        .getByLabel('Automatic sync while this app is open', { exact: true })
++        .uncheck();
++      await p
++        .locator('[data-sync-status]')
++        .filter({ hasText: 'Automatic sync is paused' })
++        .waitFor();
++    }
++  }
+ }
+ async function fill(p) {
+   await p.getByLabel('Title', { exact: true }).fill('Shared frozen form');
+diff --git a/tests/retries-browser.cjs b/tests/retries-browser.cjs
+new file mode 100644
+index 0000000..280ca07
+--- /dev/null
++++ b/tests/retries-browser.cjs
+@@ -0,0 +1,486 @@
++const { chromium } = require('playwright'),
++  assert = require('node:assert/strict'),
++  fs = require('node:fs'),
++  path = require('node:path'),
++  os = require('node:os');
++const root = path.resolve(__dirname, '..'),
++  results = [],
++  delay = (ms) => new Promise((r) => setTimeout(r, ms));
++async function state(p) {
++  return p.evaluate(
++    () =>
++      new Promise((resolve, reject) => {
++        const q = indexedDB.open('fieldnotes-kit-v1', 2);
++        q.onerror = () => reject(q.error);
++        q.onsuccess = () => {
++          const db = q.result,
++            tx = db.transaction('records'),
++            r = tx.objectStore('records').getAll();
++          tx.oncomplete = () => {
++            db.close();
++            resolve(
++              r.result.map((x) => ({
++                ...x,
++                photos: x.photos?.map((p) => ({
++                  id: p.id,
++                  name: p.name,
++                  size: p.bytes.byteLength
++                }))
++              }))
++            );
++          };
++          tx.onerror = () => reject(tx.error);
++        };
++      })
++  );
++}
++async function status(row, value, attempts) {
++  for (let i = 0; i < 400; i++) {
++    const s = await row.locator('[data-delivery-status]').innerText();
++    if (
++      s.startsWith(value + ' ·') &&
++      (attempts == null || s.includes('· ' + attempts + ' attempts'))
++    )
++      return;
++    await delay(50);
++  }
++  throw Error('Missing ' + value + ': ' + (await row.innerText()));
++}
++async function login(p) {
++  await p.getByLabel('Username', { exact: true }).fill('Holmes');
++  await p.getByLabel('Password', { exact: true }).fill('community-demo-2026');
++  await p.getByRole('button', { name: 'Sign in', exact: true }).click();
++  await p
++    .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++    .waitFor();
++  await p.getByLabel('Title', { exact: true }).waitFor();
++}
++async function pause(p, value) {
++  const c = p.getByLabel('Automatic sync while this app is open', { exact: true });
++  if ((await c.isChecked()) !== !value) {
++    await c.setChecked(!value);
++    await p
++      .locator('[data-sync-preference]')
++      .filter({ hasText: 'saved on this device' })
++      .waitFor();
++  }
++}
++async function newDraft(p) {
++  await p.getByRole('button', { name: 'New draft', exact: true }).click();
++  for (let i = 0; i < 100; i++) {
++    if ((await p.getByLabel('Title', { exact: true }).inputValue()) === '') return;
++    await delay(20);
++  }
++  throw Error('New draft did not open');
++}
++async function queue(p, title, photo = false) {
++  await p.getByLabel('Title', { exact: true }).fill(title);
++  await p
++    .getByLabel('Notes', { exact: true })
++    .fill('Original frozen notes for ' + title);
++  await p.getByLabel('Location', { exact: true }).selectOption('hall');
++  await p.getByLabel('Room', { exact: true }).selectOption('Kitchen');
++  await p.getByLabel('Category', { exact: true }).selectOption('Lighting');
++  if (photo) {
++    await p
++      .getByLabel('Add photos', { exact: true })
++      .setInputFiles(path.join(root, 'tests/fixtures/entrance-light.png'));
++    await p.locator('.photo img').waitFor();
++  }
++  await p
++    .getByRole('button', { name: 'Queue immutable snapshot', exact: true })
++    .click();
++  const row = p.locator('[data-outbox-id]').filter({ hasText: title });
++  await row.waitFor();
++  return { row, id: await row.getAttribute('data-outbox-id') };
++}
++async function save(p) {
++  await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++  await p.locator('.save-state').filter({ hasText: 'Saved on this device' }).waitFor();
++}
++(async () => {
++  const { createApp } = await import('../apps/node-api/src/app.mjs'),
++    { LOOKUPS } = await import('../apps/node-api/src/reference-data.mjs');
++  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'retries-proof-')),
++    controls = new Map();
++  const app = createApp({
++      demo: true,
++      database: path.join(temp, 'fixture.sqlite3'),
++      staticRoot: path.join(root, 'apps/react-web/dist'),
++      beforeAcknowledgement: async (req, res, result) => {
++        const c = controls.get(req.body.form.title);
++        if (!c) return;
++        c.calls.push({
++          at: Date.now(),
++          id: req.body.operationId,
++          duplicate: result.duplicate
++        });
++        if (c.delay && c.calls.length === 1) {
++          res
++            .set('Retry-After', String(c.delay))
++            .status(503)
++            .json({
++              error: {
++                code: 'temporary',
++                message: 'Actual isolated temporary acknowledgement failure.'
++              }
++            });
++          return;
++        }
++        if (c.hold)
++          await new Promise((r) => {
++            c.release = r;
++          });
++      }
++    }),
++    server = app.listen(0, '127.0.0.1');
++  await new Promise((r) => server.once('listening', r));
++  const origin = 'http://127.0.0.1:' + server.address().port;
++  let browser;
++  const count = (id) =>
++    app.locals.db
++      .prepare('SELECT COUNT(*) AS n FROM reports WHERE operation_id=?')
++      .get(id).n;
++  try {
++    browser = await chromium.launch({ channel: 'chrome', headless: true });
++    fs.mkdirSync(path.join(root, '.local/retry-proof'), { recursive: true });
++    for (const width of [390, 1440]) {
++      controls.clear();
++      app.locals.db.exec('DELETE FROM attachments; DELETE FROM reports;');
++      const ctx = await browser.newContext({ viewport: { width, height: 900 } }),
++        p = await ctx.newPage();
++      p.setDefaultTimeout(15000);
++      p.on('pageerror', (e) => console.error('BROWSER ERROR', e.message));
++      await p.goto(origin);
++      await login(p);
++      await p
++        .getByText('Ready for offline reopening on this device.', { exact: true })
++        .waitFor();
++      await p
++        .getByRole('button', { name: 'Download reference lists', exact: true })
++        .click();
++      await p
++        .locator('[data-reference-status]')
++        .filter({ hasText: 'Reference lists committed' })
++        .waitFor();
++      let x = await queue(p, 'Automatic first report', true);
++      await status(x.row, 'sent');
++      assert.equal(count(x.id), 1);
++      results.push({ width, queueAutomaticallySendsWithoutManualButton: true });
++      const delayed = { calls: [], delay: 8 };
++      controls.set('Stored deadline report', delayed);
++      x = await queue(p, 'Stored deadline report', true);
++      await status(x.row, 'queued', 1);
++      let saved = (await state(p)).find((r) => r.id === x.id);
++      assert(saved.nextAttemptAt > delayed.calls[0].at + 7900);
++      assert.equal(saved.retryNotBefore, saved.nextAttemptAt);
++      assert.equal(saved.error.status, 503);
++      const due = saved.nextAttemptAt;
++      await x.row
++        .getByRole('button', { name: 'Send Stored deadline report', exact: true })
++        .click();
++      await p
++        .getByText('The server requested a wait until', { exact: false })
++        .waitFor();
++      assert.equal(delayed.calls.length, 1);
++      assert.equal((await state(p)).find((r) => r.id === x.id).attempts, 1);
++      results.push({
++        width,
++        serverRetryAfterPersistsAndManualActionCannotBypassIt: true
++      });
++      await p.reload();
++      await p
++        .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++        .waitFor();
++      assert.equal((await state(p)).find((r) => r.id === x.id).nextAttemptAt, due);
++      const restored = p.locator(`[data-outbox-id="${x.id}"]`);
++      await delay(1200);
++      assert.equal(delayed.calls.length, 1);
++      await p.getByLabel('Title', { exact: true }).fill('Keep editing another draft');
++      await p
++        .getByLabel('Notes', { exact: true })
++        .fill('A separate editor stays editable while waiting.');
++      await status(restored, 'sent');
++      assert.equal(count(x.id), 1);
++      assert.equal(delayed.calls.length, 2);
++      assert(delayed.calls[1].at >= due);
++      assert.equal(delayed.calls[0].id, delayed.calls[1].id);
++      assert.equal(delayed.calls[1].duplicate, true);
++      assert.equal(
++        await p.getByLabel('Notes', { exact: true }).inputValue(),
++        'A separate editor stays editable while waiting.'
++      );
++      await save(p);
++      results.push({
++        width,
++        reloadRetainsExactDeadlineAndAutomaticRetryUsesSameIdAfterDue: true
++      });
++      await newDraft(p);
++      const held = { calls: [], hold: true };
++      controls.set('Editable during send', held);
++      x = await queue(p, 'Editable during send');
++      for (let i = 0; i < 100 && !held.release; i++) await delay(50);
++      assert(held.release);
++      assert(await p.getByLabel('Notes', { exact: true }).isEnabled());
++      await p.getByLabel('Title', { exact: true }).fill('Independent dirty draft');
++      await p
++        .getByLabel('Notes', { exact: true })
++        .fill('Do not overwrite this dirty note during background delivery.');
++      await p.evaluate(() => {
++        const put = IDBObjectStore.prototype.put;
++        IDBObjectStore.prototype.put = function (v, ...rest) {
++          if (this.name === 'records' && v?.kind === 'draft') {
++            IDBObjectStore.prototype.put = put;
++            throw new DOMException('Isolated draft quota', 'QuotaExceededError');
++          }
++          return put.call(this, v, ...rest);
++        };
++      });
++      await p.getByRole('button', { name: 'Save draft', exact: true }).click();
++      await p.locator('.save-state').filter({ hasText: 'Save failed' }).waitFor();
++      held.hold = false;
++      held.release();
++      await status(x.row, 'sent');
++      assert.equal(
++        await p.getByLabel('Notes', { exact: true }).inputValue(),
++        'Do not overwrite this dirty note during background delivery.'
++      );
++      assert.match(await p.locator('.save-state').innerText(), /Save failed/);
++      assert(await p.getByText('Device storage is full.', { exact: false }).count());
++      assert.equal(
++        JSON.parse(
++          app.locals.db
++            .prepare('SELECT form FROM reports WHERE operation_id=?')
++            .get(x.id).form
++        ).notes,
++        'Original frozen notes for Editable during send'
++      );
++      await save(p);
++      results.push({
++        width,
++        backgroundDeliveryDoesNotDisableEditingOrClearFailedDraftSave: true
++      });
++      await pause(p, true);
++      await newDraft(p);
++      x = await queue(p, 'Paused until resumed');
++      await delay(1500);
++      assert.equal(count(x.id), 0);
++      await p.reload();
++      await p
++        .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++        .waitFor();
++      assert.equal(
++        await p
++          .getByLabel('Automatic sync while this app is open', { exact: true })
++          .isChecked(),
++        false
++      );
++      await delay(1200);
++      assert.equal(count(x.id), 0);
++      const pausedRow = p.locator(`[data-outbox-id="${x.id}"]`);
++      await pause(p, false);
++      await status(pausedRow, 'sent');
++      assert.equal(count(x.id), 1);
++      results.push({ width, pausePersistsAcrossReloadThenResumeSendsSavedQueue: true });
++      await p.evaluate(() => {
++        const put = IDBObjectStore.prototype.put;
++        IDBObjectStore.prototype.put = function (v, ...rest) {
++          if (this.name === 'records' && v?.kind === 'sync-settings') {
++            IDBObjectStore.prototype.put = put;
++            throw new DOMException('Isolated preference quota', 'QuotaExceededError');
++          }
++          return put.call(this, v, ...rest);
++        };
++      });
++      await p
++        .getByLabel('Automatic sync while this app is open', { exact: true })
++        .click();
++      await p
++        .locator('[data-sync-preference]')
++        .filter({ hasText: 'Preference was not saved' })
++        .waitFor();
++      assert.equal(
++        await p
++          .getByLabel('Automatic sync while this app is open', { exact: true })
++          .isChecked(),
++        true
++      );
++      results.push({
++        width,
++        failedPreferenceCommitRestoresOldModeAndShowsItsOwnError: true
++      });
++      await newDraft(p);
++      await ctx.clearCookies();
++      x = await queue(p, 'Expired account report');
++      await status(x.row, 'auth');
++      await delay(1200);
++      assert.equal(count(x.id), 0);
++      assert.equal((await state(p)).find((r) => r.id === x.id).attempts, 1);
++      await login(p);
++      await delay(1200);
++      await status(x.row, 'auth');
++      await x.row
++        .getByRole('button', { name: 'Send Expired account report', exact: true })
++        .click();
++      await status(x.row, 'sent');
++      results.push({
++        width,
++        authFailureStopsAutomaticRetryAndOriginalOwnerCanManuallyResume: true
++      });
++      const old = [...LOOKUPS.categories];
++      LOOKUPS.categories.splice(0, LOOKUPS.categories.length, 'Other');
++      try {
++        x = await queue(p, 'Retired server category');
++        await status(x.row, 'blocked');
++        await delay(1200);
++        assert.equal(count(x.id), 0);
++        assert.equal((await state(p)).find((r) => r.id === x.id).attempts, 1);
++      } finally {
++        LOOKUPS.categories.splice(0, LOOKUPS.categories.length, ...old);
++      }
++      results.push({
++        width,
++        serverValidationBlocksAutomaticRepeatsWithoutChangingSnapshot: true
++      });
++      await pause(p, true);
++      x = await queue(p, 'Abandoned accepted lease');
++      const seeded = await p.evaluate(async (id) => {
++        const rows = await new Promise((resolve, reject) => {
++          const q = indexedDB.open('fieldnotes-kit-v1', 2);
++          q.onerror = () => reject(q.error);
++          q.onsuccess = () => {
++            const db = q.result,
++              tx = db.transaction('records'),
++              r = tx.objectStore('records').get(id);
++            tx.oncomplete = () => {
++              db.close();
++              resolve(r.result);
++            };
++          };
++        });
++        if (rows.photos.length) throw Error('Lease fixture expects no photos.');
++        const session = await fetch('/api/session', { cache: 'no-store' }).then((r) =>
++            r.json()
++          ),
++          response = await fetch('/api/submissions', {
++            method: 'POST',
++            headers: {
++              'Content-Type': 'application/json',
++              'X-CSRF-Token': session.csrfToken
++            },
++            body: JSON.stringify({
++              operationId: rows.operationId,
++              ownerId: rows.ownerId,
++              form: rows.form,
++              attachments: []
++            })
++          });
++        const receipt = await response.json();
++        if (!response.ok) throw Error('Real seed request failed');
++        const deadline = Date.now() + 3000;
++        await new Promise((resolve, reject) => {
++          const q = indexedDB.open('fieldnotes-kit-v1', 2);
++          q.onsuccess = () => {
++            const db = q.result,
++              tx = db.transaction(['records', 'record_summaries'], 'readwrite'),
++              store = tx.objectStore('records'),
++              summaries = tx.objectStore('record_summaries'),
++              r = store.get(id),
++              s = summaries.get(id);
++            r.onsuccess = () =>
++              store.put({
++                ...r.result,
++                status: 'sending',
++                attempts: 1,
++                leaseUntil: deadline,
++                leaseId: 'explicit-closed-view-fixture',
++                receipt: null
++              });
++            s.onsuccess = () =>
++              summaries.put({
++                ...s.result,
++                status: 'sending',
++                attempts: 1,
++                leaseUntil: deadline,
++                leaseId: 'explicit-closed-view-fixture',
++                receipt: null
++              });
++            tx.oncomplete = () => {
++              db.close();
++              resolve();
++            };
++            tx.onerror = () => reject(tx.error);
++          };
++        });
++        return { receipt: receipt.receipt, deadline };
++      }, x.id);
++      assert.equal(count(x.id), 1);
++      await pause(p, false);
++      await p.reload();
++      await p
++        .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++        .waitFor();
++      const leaseRow = p.locator(`[data-outbox-id="${x.id}"]`);
++      await status(leaseRow, 'sent');
++      assert.equal(count(x.id), 1);
++      assert.equal((await state(p)).find((r) => r.id === x.id).receipt, seeded.receipt);
++      results.push({
++        width,
++        expiredAbandonedLeaseReopensAndRecoversExistingServerReceipt: true
++      });
++      const q = await ctx.newPage();
++      q.setDefaultTimeout(15000);
++      await q.goto(origin);
++      await q
++        .getByRole('heading', { name: 'Server session checked: Holmes', exact: true })
++        .waitFor();
++      const shared = { calls: [], hold: true };
++      controls.set('Two-view automatic report', shared);
++      x = await queue(p, 'Two-view automatic report');
++      for (let i = 0; i < 100 && !shared.release; i++) await delay(50);
++      assert(shared.release);
++      await delay(1200);
++      assert.equal(count(x.id), 1);
++      assert.equal(shared.calls.length, 1);
++      shared.hold = false;
++      shared.release();
++      await status(x.row, 'sent');
++      await status(q.locator(`[data-outbox-id="${x.id}"]`), 'sent');
++      assert.equal(shared.calls.length, 1);
++      results.push({ width, twoOpenViewsAutomaticallyShareLeaseAndOneReceipt: true });
++      await q.close();
++      await p
++        .getByRole('heading', { name: 'Automatic delivery', exact: true })
++        .scrollIntoViewIfNeeded();
++      await p.screenshot({
++        path: path.join(root, `.local/retry-proof/retries-${width}.png`)
++      });
++      assert(
++        await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)
++      );
++      await ctx.close();
++    }
++    fs.writeFileSync(
++      path.join(root, '.local/retry-proof/results.json'),
++      JSON.stringify(
++        {
++          scope:
++            'Actual built React/Node Chrome journeys at390/1440 with explicit local SQL/transport/storage/lease fixtures. No physical-device/closed-phone timing certification.',
++          results
++        },
++        null,
++        2
++      ) + '\n'
++    );
++    console.log(JSON.stringify(results, null, 2));
++  } finally {
++    for (const c of controls.values()) c.release?.();
++    await browser?.close();
++    await new Promise((r) => server.close(r));
++    app.locals.close();
++    fs.rmSync(temp, { recursive: true, force: true });
++  }
++})().catch((e) => {
++  console.error(e);
++  process.exit(1);
++});
+diff --git a/tests/retry-schedule.test.mjs b/tests/retry-schedule.test.mjs
+new file mode 100644
+index 0000000..2ed35f9
+--- /dev/null
++++ b/tests/retry-schedule.test.mjs
+@@ -0,0 +1,58 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {
++  nextAttempt,
++  parseRetryAfter,
++  due,
++  RETRY_CAP_MS
++} from '../packages/offline-core/retry.js';
++test('backoff grows, stays bounded and stores a concrete deadline once', () => {
++  const now = 1800000000000;
++  assert.equal(
++    nextAttempt(1, null, now, () => 0.5),
++    now + 5000
++  );
++  assert.equal(
++    nextAttempt(2, null, now, () => 0.5),
++    now + 10000
++  );
++  assert.equal(
++    nextAttempt(100, null, now, () => 1),
++    now + RETRY_CAP_MS
++  );
++  assert(nextAttempt(1, null, now, () => 0) >= now + 1000);
++  const stored = nextAttempt(4, null, now, () => 0.2);
++  assert.equal(
++    JSON.parse(JSON.stringify({ nextAttemptAt: stored })).nextAttemptAt,
++    stored
++  );
++});
++test('valid seconds and HTTP-date retry hints are respected; malformed dates are ignored', () => {
++  const now = Date.UTC(2026, 11, 26, 12);
++  assert.equal(parseRetryAfter('30', now), now + 30000);
++  assert.equal(parseRetryAfter(new Date(now + 60000).toUTCString(), now), now + 60000);
++  assert.equal(parseRetryAfter('0', now), now);
++  assert.equal(parseRetryAfter('not a date', now), null);
++  assert.equal(parseRetryAfter('-5', now), null);
++  assert.equal(parseRetryAfter('999999999999999999999999', now), null);
++  assert.equal(
++    nextAttempt(1, now + 60000, now, () => 0.5),
++    now + 60000
++  );
++});
++test('terminal or live leased rows do not run; an expired lease keeps its same operation eligible', () => {
++  const now = 100000,
++    base = {
++      kind: 'submission',
++      status: 'queued',
++      id: 'same-original-id',
++      nextAttemptAt: now + 5000
++    };
++  assert(!due(base, now));
++  assert(due(base, now + 5000));
++  for (const status of ['auth', 'blocked', 'sent'])
++    assert(!due({ ...base, status }, now + 99999));
++  assert(!due({ ...base, status: 'sending', leaseUntil: now + 1000 }, now));
++  assert(due({ ...base, status: 'sending', leaseUntil: now - 1 }, now));
++  assert(!due({ ...base, kind: 'draft' }, now + 99999));
++});
+diff --git a/tests/shell-browser.cjs b/tests/shell-browser.cjs
+index b0e6dd6..c674a96 100644
+--- a/tests/shell-browser.cjs
++++ b/tests/shell-browser.cjs
+@@ -90,7 +90,7 @@ async function until(fn, label) {
+       await context.setOffline(true);
+       await page.reload();
+       await page
+-        .getByRole('heading', { name: 'Queue once. Retry the same snapshot.', exact: true })
++        .getByRole('heading', { name: 'Retries that survive reopening.', exact: true })
+         .waitFor();
+       await page
+         .getByText(
+@@ -203,7 +203,7 @@ async function until(fn, label) {
+     await context.setOffline(true);
+     await first.reload();
+     await first
+-      .getByRole('heading', { name: 'Queue once. Retry the same snapshot.', exact: true })
++      .getByRole('heading', { name: 'Retries that survive reopening.', exact: true })
+       .waitFor();
+     await context.setOffline(false);
+     await first.close();
+@@ -262,7 +262,7 @@ async function until(fn, label) {
+       await broken.setOffline(true);
+       await failedPage.reload();
+       await failedPage
+-        .getByRole('heading', { name: 'Queue once. Retry the same snapshot.', exact: true })
++        .getByRole('heading', { name: 'Retries that survive reopening.', exact: true })
+         .waitFor();
+       results.push({
+         restoredAssetRetryPreparesSuccessfully: true,
