@@ -1,6 +1,6 @@
 # 03. Save local form drafts
 
-[All lessons](../../README.md) · [Video and article](https://kodekombat.com/learn/pwa-save-offline-form-drafts) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/03-drafts-start...node-react/03-drafts-end)
+[All lessons](../../README.md) · [Video and article](https://kodekombat.com/posts/pwa-save-offline-form-drafts) · [Feature diff](https://github.com/kode-kombat/offline-forms-pwa/compare/node-react/03-drafts-start-v0.1.0...node-react/03-drafts-end-v0.1.3)
 
 ## Start here
 
