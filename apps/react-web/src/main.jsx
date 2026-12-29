@@ -32,7 +32,9 @@ function App() {
     [notice, setNotice] = useState(''),
     [observed, setObserved] = useState(null);
   async function checkSession() {
-    setNotice('Session restoration is not connected yet.');
+    const data = await api('session');
+    setUser(data.user);
+    setObserved({ path: '/api/session', status: 200, body: { user: data.user } });
   }
   async function run(task) {
     setBusy(true);
