@@ -803,7 +803,8 @@ export class Fieldnotes {
                     updated: Date.now(),
                     leaseId: null,
                     leaseUntil: 0,
-                    // Exercise: persist the retry deadline and server minimum.
+                    nextAttemptAt: retryAt,
+                    retryNotBefore: status === 'queued' ? error.retryAfterAt || 0 : 0,
                     error: {
                       message: error.message,
                       code: error.code || 'unconfirmed',
