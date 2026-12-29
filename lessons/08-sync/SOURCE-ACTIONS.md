@@ -12,11 +12,11 @@ The reviewed finish is `node-react/08-sync-end-v0.1.2` at `91834951c102027bc49cf
 
 Open [`packages/offline-core/engine.js`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/08-sync-end-v0.1.2/packages/offline-core/engine.js).
 
-Read syncAll separately from sendOne. Recheck the shared batch guard after awaiting session state; two views must not both begin the same batch from a stale pre-await check. Work from the selected set and report rows that were skipped or never attempted.
+Read syncAll separately from sendOne. In an automatic tick, recheck batchBusy and batchStop after awaiting session state. This stops that app instance from beginning automatic delivery while its manual batch is running. Durable per-row leases coordinate delivery with other views. Work from the selected set and report rows that were skipped or never attempted.
 
 ### 2. Show actionable queue status
 
-Open [`apps/react-web/src/offline-shell.jsx`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/08-sync-end-v0.1.2/apps/react-web/src/offline-shell.jsx).
+Open [`apps/react-web/src/main.jsx`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/08-sync-end-v0.1.2/apps/react-web/src/main.jsx).
 
 Display each row’s status, error and next eligible time. Distinguish Sent, waiting, authentication required and blocked content. Manual Send and Sync all must not erase the user’s separate editor draft.
 
