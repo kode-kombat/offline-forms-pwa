@@ -1,8 +1,9 @@
-import { all, read, put, change } from './storage.js';
+import { all, read, put, change, putReferenceSet } from './storage.js';
+import { parseReferenceData } from './references.js';
 import { withIdentityLock } from './identity.js';
 import { preparePhotos } from './photos.js';
 
-const empty = () => ({ title: '', notes: '' });
+const empty = () => ({ title: '', notes: '', location: '', room: '', category: '' });
 const forNotice = (error, noticeFor) => Object.assign(error, { noticeFor });
 export class Fieldnotes {
   constructor() {
@@ -19,6 +20,8 @@ export class Fieldnotes {
       saveStatus: 'Not saved yet',
       notice: '',
       noticeFor: null,
+      references: null,
+      referenceStatus: 'Lists not downloaded yet.',
       records: []
     };
     try {
@@ -90,6 +93,7 @@ export class Fieldnotes {
     const data = await response.json();
     if (data.csrfToken) this.csrf = data.csrfToken;
     if (!response.ok) {
+      if (response.status === 401 && route !== 'login') this.set({ needsLogin: true });
       if (data.error?.code === 'csrf' && retry) {
         await this.api('session');
         return this.api(route, body, false);
@@ -178,6 +182,7 @@ export class Fieldnotes {
     const active = this.snapshot.user?.id === user.id ? this.snapshot.draft : null;
     this.set({ user, needsLogin: !authenticated, logoutPending: false });
     await this.refresh();
+    await this.loadReferences();
     if (!active) {
       const latest = this.snapshot.records[0],
         row = latest ? await read(latest.id) : null;
@@ -263,6 +268,8 @@ export class Fieldnotes {
         if (owner) await put({ ...owner, locked: true, logoutPending: true });
         this.set({
           user: null,
+          references: null,
+          referenceStatus: 'Lists are locked with this workspace.',
           draft: null,
           records: [],
           dirty: false,
@@ -312,16 +319,108 @@ export class Fieldnotes {
     if (
       this.snapshot.busy ||
       !this.snapshot.draft ||
-      !['title', 'notes'].includes(field)
+      !['title', 'notes', 'location', 'room', 'category'].includes(field)
     )
       return;
     this.set({
       draft: {
         ...this.snapshot.draft,
-        form: { ...this.snapshot.draft.form, [field]: value }
+        form: {
+          ...this.snapshot.draft.form,
+          [field]: value // Exercise: changing the parent does not reset room yet.
+        }
       },
       dirty: true,
       saveStatus: 'Unsaved changes'
+    });
+  }
+  async loadReferences() {
+    const ownerId = this.snapshot.user?.id;
+    if (!ownerId) return;
+    const cached = await read('refs:' + ownerId);
+    if (this.snapshot.user?.id !== ownerId) return;
+    if (!cached) {
+      this.set({ references: null, referenceStatus: 'Lists not downloaded yet.' });
+      return;
+    }
+    try {
+      if (
+        cached.kind !== 'references' ||
+        cached.ownerId !== ownerId ||
+        !Number.isFinite(cached.savedAt) ||
+        cached.savedAt <= 0 ||
+        cached.savedAt > 8640000000000000 ||
+        typeof cached.downloadId !== 'string' ||
+        !cached.downloadId ||
+        cached.downloadId.length > 80
+      )
+        throw Error('Invalid local reference metadata.');
+      const data = parseReferenceData(cached);
+      if (this.snapshot.references?.downloadId !== cached.downloadId) {
+        this.set({
+          references: { ...cached, ...data },
+          referenceStatus: 'Saved reference lists are available on this device.'
+        });
+        if (this.snapshot.noticeFor === 'references')
+          this.notify(
+            'Reference lists updated in another view. Draft edits are unchanged.',
+            'references'
+          );
+      }
+    } catch {
+      this.set({
+        references: null,
+        referenceStatus:
+          'Saved lists could not be read. Reconnect and download them again; drafts have not been deleted.'
+      });
+    }
+  }
+  async downloadReferences() {
+    return this.exclusive(async () => {
+      const ownerId = this.snapshot.user?.id;
+      if (!ownerId)
+        throw forNotice(
+          Error('Sign in to your workspace before downloading lists.'),
+          'references'
+        );
+      this.set({ referenceStatus: 'Downloading reference lists…' });
+      try {
+        const data = parseReferenceData(await this.api('lookups'));
+        const value = {
+          ...data,
+          id: 'refs:' + ownerId,
+          kind: 'references',
+          ownerId,
+          savedAt: Date.now(),
+          downloadId: crypto.randomUUID()
+        };
+        // Exercise: commit accepted lists before reporting offline readiness.
+        if (this.snapshot.user?.id !== ownerId) return;
+        this.set({
+          references: value,
+          referenceStatus: 'Reference lists committed on this device.'
+        });
+        if (this.snapshot.noticeFor === 'references')
+          this.notify(
+            'Reference lists updated. Draft edits are unchanged.',
+            'references'
+          );
+        this.broadcast();
+      } catch (error) {
+        this.set({
+          referenceStatus: this.snapshot.references
+            ? 'Refresh failed — previously saved lists remain available.'
+            : 'Lists unavailable. Reconnect and retry downloading them.'
+        });
+        throw forNotice(
+          error.name === 'QuotaExceededError'
+            ? Error(
+                'Browser storage is full. Previously saved lists are unchanged. Preserve your drafts before freeing space, then retry.'
+              )
+            : error,
+          'references'
+        );
+      }
     });
   }
   async addPhotos(files) {
@@ -477,6 +576,8 @@ export class Fieldnotes {
       }
       this.set({
         user: null,
+        references: null,
+        referenceStatus: 'Lists are locked with this workspace.',
         draft: null,
         records: [],
         dirty: false,
@@ -486,7 +587,10 @@ export class Fieldnotes {
       this.notify(
         'This workspace was locked in another tab. Saved work stays on the device.'
       );
-    } else if (refresh) await this.refresh();
+    } else if (refresh) {
+      await this.refresh();
+      await this.loadReferences();
+    }
   }
   dispose() {
     clearInterval(this.timer);

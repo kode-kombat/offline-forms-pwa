@@ -35,6 +35,11 @@ function App() {
   const state = useSyncExternalStore(engine.subscribe, engine.getSnapshot);
   const [search, setSearch] = useState(''),
     [shown, setShown] = useState(20);
+  const [, refreshAge] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => refreshAge((tick) => tick + 1), 60000);
+    return () => clearInterval(timer);
+  }, []);
   useEffect(() => {
     engine.start();
     return () => engine.dispose();
@@ -52,13 +57,24 @@ function App() {
   const rows = state.records.filter((row) =>
     (row.form.title || '').toLowerCase().includes(search.toLowerCase())
   );
+  // Sample every render; the minute tick only refreshes an otherwise idle age hint.
+  const now = Date.now();
+  const refs = state.references,
+    form = state.draft?.form;
+  const location = refs?.locations.find((row) => row.id === form?.location);
+  const unavailableLocation = Boolean(form?.location && !location);
+  const unavailableRoom = Boolean(form?.room && !location?.rooms.includes(form.room));
+  const unavailableCategory = Boolean(
+    form?.category && !refs?.categories.includes(form.category)
+  );
   return (
     <main>
-      <p className="eyebrow">FIELDNOTES / PART04 / NODE + REACT</p>
-      <h1>Keep photos with an offline draft.</h1>
+      <p className="eyebrow">FIELDNOTES / PART05 / NODE + REACT</p>
+      <h1>Prepare form choices for offline work.</h1>
       <p className="intro">
-        Save the text and photo bytes together on this device. A preview is unsaved
-        until Save draft commits it. This checkpoint does not upload forms.
+        Download reference lists while connected, then choose a location, room and
+        category offline. Drafts keep text and photo bytes locally; nothing uploads
+        here.
       </p>
       <OfflineShell />
       {!state.draft && <div role="status">{state.notice}</div>}
@@ -89,7 +105,11 @@ function App() {
               }}
             >
               <fieldset disabled={state.busy}>
-                <legend>Sign in to unlock saved work</legend>
+                <legend>
+                  {state.user
+                    ? 'Sign in to verify the server session'
+                    : 'Sign in to unlock saved work'}
+                </legend>
                 <label>
                   Username
                   <input name="username" autoComplete="username" required />
@@ -152,6 +172,39 @@ function App() {
                   </button>
                 </div>
               </section>
+              <section className="panel" aria-labelledby="reference-title">
+                <h2 id="reference-title">Prepare offline choices</h2>
+                <p>
+                  These lists are downloaded explicitly into this account's local
+                  workspace. Preparing the public interface alone does not save its form
+                  choices.
+                </p>
+                <button
+                  type="button"
+                  disabled={state.busy}
+                  onClick={() => run(() => engine.downloadReferences())}
+                >
+                  {refs ? 'Refresh reference lists' : 'Download reference lists'}
+                </button>
+                <p role="status" aria-live="polite" data-reference-status>
+                  {state.referenceStatus}
+                </p>
+                {refs && (
+                  <p className="hint" data-reference-version>
+                    Saved version {refs.version} ·{' '}
+                    {new Date(refs.savedAt).toLocaleString()}
+                    {now < refs.savedAt
+                      ? ' · Device time is earlier than the saved-list time; check the clock.'
+                      : now - refs.savedAt >= 86400000
+                        ? ' · More than 24 hours old. Refresh when connected; saved choices remain available.'
+                        : ' · Available offline.'}
+                  </p>
+                )}
+                <p className="hint">
+                  Refresh failures keep the last committed lists. A local draft may
+                  remain incomplete; server validation will be a later feature.
+                </p>
+              </section>
               {state.draft && (
                 <form
                   className="panel"
@@ -171,6 +224,114 @@ function App() {
                         onChange={(event) => engine.edit('title', event.target.value)}
                       />
                     </label>
+                    <div className="choice-grid">
+                      <div>
+                        <label htmlFor="draft-location">Location</label>
+                        <select
+                          id="draft-location"
+                          name="location"
+                          value={form.location || ''}
+                          disabled={!refs}
+                          onChange={(event) =>
+                            engine.edit('location', event.target.value)
+                          }
+                        >
+                          <option value="">Choose a location</option>
+                          {unavailableLocation && (
+                            <option value={form.location}>
+                              {refs
+                                ? 'Unavailable location: '
+                                : 'Saved location (lists unavailable): '}
+                              {form.location}
+                            </option>
+                          )}
+                          {refs?.locations.map((row) => (
+                            <option key={row.id} value={row.id}>
+                              {row.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="draft-room">Room</label>
+                        <select
+                          id="draft-room"
+                          name="room"
+                          value={form.room || ''}
+                          disabled={!location}
+                          onChange={(event) => engine.edit('room', event.target.value)}
+                        >
+                          <option value="">Choose a room</option>
+                          {unavailableRoom && (
+                            <option value={form.room}>
+                              {refs
+                                ? 'Unavailable room: '
+                                : 'Saved room (lists unavailable): '}
+                              {form.room}
+                            </option>
+                          )}
+                          {location?.rooms.map((room) => (
+                            <option key={room} value={room}>
+                              {room}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <label htmlFor="draft-category">Category</label>
+                    <select
+                      id="draft-category"
+                      name="category"
+                      value={form.category || ''}
+                      disabled={!refs}
+                      onChange={(event) => engine.edit('category', event.target.value)}
+                    >
+                      <option value="">Choose a category</option>
+                      {unavailableCategory && (
+                        <option value={form.category}>
+                          {refs
+                            ? 'Unavailable category: '
+                            : 'Saved category (lists unavailable): '}
+                          {form.category}
+                        </option>
+                      )}
+                      {refs?.categories.map((category) => (
+                        <option key={category} value={category}>
+                          {category}
+                        </option>
+                      ))}
+                    </select>
+                    {(unavailableLocation ||
+                      unavailableRoom ||
+                      unavailableCategory) && (
+                      <div>
+                        <p role="status" className="hint" data-unavailable-choices>
+                          {refs
+                            ? 'Some saved choices are unavailable in these lists. Values shown below have been kept. Choose replacements before a later submission.'
+                            : 'Reference lists are unavailable. Saved choice values are kept and shown below. Reconnect and download lists to check them.'}
+                        </p>
+                        <dl className="retained-choices" data-retained-choices>
+                          {unavailableLocation && (
+                            <>
+                              <dt>Saved location ID</dt>
+                              <dd>{form.location}</dd>
+                            </>
+                          )}
+                          {unavailableRoom && (
+                            <>
+                              <dt>Saved room</dt>
+                              <dd>{form.room}</dd>
+                            </>
+                          )}
+                          {unavailableCategory && (
+                            <>
+                              <dt>Saved category</dt>
+                              <dd>{form.category}</dd>
+                            </>
+                          )}
+                        </dl>
+                      </div>
+                    )}
                     <label htmlFor="draft-notes">Notes</label>
                     <textarea
                       id="draft-notes"
