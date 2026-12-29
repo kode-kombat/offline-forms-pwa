@@ -35,10 +35,44 @@ function offlineShell() {
         this.emitFile({
           type: 'asset',
           fileName: 'sw.js',
-          source: `const CACHE=${JSON.stringify('fieldnotes-shell-' + version)};const SHELL=${JSON.stringify(files)};
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL))));
-self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('fieldnotes-shell-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',event=>{const url=new URL(event.request.url);if(url.origin!==location.origin||event.request.method!=='GET'||(url.pathname==='/api'||url.pathname.startsWith('/api/')))return;if(event.request.mode==='navigate')event.respondWith(fetch(event.request).catch(()=>caches.match('/')));else if(SHELL.includes(url.pathname))event.respondWith(caches.match(url.pathname).then(cached=>cached||fetch(event.request)));});`
+          source: `const CACHE=${JSON.stringify('fieldnotes-shell-' + version)};
+const SHELL=${JSON.stringify(files)};
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys().then(keys => Promise.all(
+      keys.filter(key => key.startsWith('fieldnotes-shell-') && key !== CACHE)
+        .map(key => caches.delete(key))
+    )).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  // Leave protected API, writes and other origins to the network.
+  if (
+    url.origin !== location.origin ||
+    request.method !== 'GET' ||
+    url.pathname === '/api' || url.pathname.startsWith('/api/')
+  ) return;
+
+  // Only a failed navigation falls back to the public shell.
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request).catch(() => caches.match('/')));
+    return;
+  }
+
+  // Only build-listed public resources use this cache.
+  if (SHELL.includes(url.pathname)) {
+    event.respondWith(caches.match(url.pathname)
+      .then(cached => cached || fetch(request)));
+  }
+});`
         });
       }
     }
