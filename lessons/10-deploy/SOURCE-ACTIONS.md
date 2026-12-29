@@ -1,23 +1,55 @@
-# Lesson 10: detailed coding notes
+# 10. Run and recover over HTTPS — file-by-file guide
 
-[Start here](README.md) for public-repository setup, ordered changes and final corrections. The scene notes below describe the recorded exercises; some intermediate states deliberately fail. The final step and finish branch contain the reviewed source.
+[Setup and ordered changes](README.md) · [Starter](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/10-deploy-start) · [Finished code](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/10-deploy-end-v0.1.2)
 
-# Part10 ordered source and visible action plan
+Start with this lesson’s README. Keep its numbered changes beside your editor. Each change links to a patch and a complete source checkpoint; do one change, inspect the browser, then continue. You do not need private recording tools, rehearsal diagnostics or any purchase.
 
-Startf0ad8c3/tag10-deploy-start-v0.1.0, complete50files. End543c737c31d6819b3954c98b4a6442150779f8ca/tag10-deploy-end-v0.1.0, complete58files. Source and actual executed delivery/teaching/producer/media are separate gates. Complete58helper code is labeled supplied. Every edit saves a real file; all test claims await real exits/fresh results. Captions >=4s+.3s/word; opaque questions add six quiet seconds. Preserve failed takes and useful data. Only owned isolated VSCode/named terminals/pinned native BrowserView. Actual compositor capture, no screenshot polling or invented outcomes.
+The reviewed finish is `node-react/10-deploy-end-v0.1.2` at `26af4a2c18d0752357dfe38a4fea867a68b25f42`. The immutable start is `node-react/10-deploy-start-v0.1.2`. Use the final correction step in the ordered guide even if an earlier exercise appears to work: intermediate exercise states deliberately contain bugs and can predate the navigation-safety correction.
 
-01 finished preview on existing real trusted HTTPS proxy: exact58 preview process owns54312 with a new unique Learner account and private generated password/secret files. Never show values in text. Native login/shell/choices, genuine Offline queue of original photo, different saved Notes/offline reload/reconnect/actual same receipt. Read actual session only through protected UI and safe diagnostics; no certificate bypass. Hold actual original ID/photo/receipt and different Notes separately. Define process, persistent storage, origin, TLS proxy, secret and new-directory recovery. Explain WAL as a separate write-ahead journal that can hold committed changes, so copying only the main file can miss them. Ctrl+C sends SIGINT; SIGTERM requests termination, commonly from the OS/process manager. The lab must stop only the child processes it started for either signal. Temporary hostname is not durable hosting.
+## What to implement and why
 
-02 showSTART, actual complete bundle clone/starttag/newbranch/nvm22/full npmci/16API/math3/build. If serving local prerequisite use only54314/Holmes localhost; it is distinct from nativeHTTPS Learner data. Preserve normal54260 and other services. Stop only owned source API before backend replacement; bounded health polls consume responses and cannot hold shutdown indefinitely. Earlier features/public source included; no prior video/purchase required.
+### 1. Make production storage explicit
 
-03 supply all58files with two deliberately omitted guards/copy entries. Full install/build, restart changed local backend if used. Inspect production canonicalHTTPSorigin/private stable secretfile/explicitabsDB/privatepermissions/loopback binding+proxytrust/noDemo/test and builtReact requirement. Define loopback as this computer’s127.0.0.1/::1, directory0700 as owner-only read/write/traverse and file0600 as owner-only read/write. Proxy trust accepts forwarding information only from the known local proxy that overwrites incoming headers. An absolute path is not a persistent volume. Inspect createUser established hashing/no replacement, onlineSQLitebackup/integrity/digests/counts/newdirrestore, controller owned-child cancellation across startup/check. Actualproxy overwrites headers; local fake lifecycle fixtures are not TLS proof. Two omissions are named exercises, not release code.
+Open [`apps/node-api/src/config.mjs`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/10-deploy-end-v0.1.2/apps/node-api/src/config.mjs).
 
-04 nativeaboutblank, actual isolated config diagnostic with private temp root/missing DATABASE_PATH. Badsource actually chooses developmentdefault (not a real server data-loss claim). Read output/specificassertion. Type explicit !env.DATABASE_PATH guard into real config, matching04. Repeat sameactualfixture: expected refusal with clearerror. Opaque question: does an absolute path by itself guarantee persistence across a deployment? Read+sixquiet thenNo; choose real persistent storage and verify restart/recovery.
+Read runtime configuration separately from the demo startup. Production needs explicit persistent storage and a private stable session secret. Local seeded credentials are a disposable fixture and must not be exposed through a public deployment.
 
-05 authoredAI prompt/weakanswer/focusedfollowup/fullcompanioncopy. Actual separate SQLite WAL originalreport/photo/sessionrows +real CLI backup/newdirrestore. Unfinished04 restores DB but omits stable secret; print only Boolean/hash/count evidence, never secret contents. Specificassertion fails. Type session-secret into verified restore copy list, matching05exactend. Repeat: originaloperation/form/image/counts andmatchingsecret restored. Do not remove integrity/nonoverwrite/privatepermission checks. Explain an older snapshot can undo a later logout/revocation, so incident policy may require invalidation/rotation before startup.
+### 2. Restore the matching database and secret
 
-06 actual edited-source HTTPS restart/recovery: stop only verified preview process, start actual edited58checkout with SAME original privateDB/secret/HTTPSorigin, then native same existingcookie/serveraccount/originalreceipt/differentNotes. Show protected original serverreport/image after actual restart, not only local Sent text. Run actual onlinebackup to newprivate snapshot, stop owned Node, realrestore to newprivate directory, restart editedcode with BOTH restoredfiles/sameorigin. Native same originalaccount/receipt/photo/differentNotes verified. Do not swap in a new account whose numericID happens to match. A snapshot of server data does not include unsent browser drafts.
+Open [`apps/node-api/scripts/recovery.mjs`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/10-deploy-end-v0.1.2/apps/node-api/scripts/recovery.mjs).
 
-07 nativeaboutblank and stop owned productionAPI before separate shipped HTTPS test uses54312. Run API19/math3/nine inherited browser commands/six actual SIGINT/SIGTERM lifecycle cases (three phases; fake tunnel/readiness explicitlyonlylifecycle). Then execute real test:deployment:https with existingproxy variables; complete trustedTLS/noignore/securecookie/offlinephoto/reconnect/realprocessrestart/freshdirDB+secret/samecookie/originalimage andseparateNotes proof. Read fresh resultfiles/actualexits. Default newhostnameDNSfailures remainnotpasses. Existing external proxy is not stopped by the test; only its own Node children are stopped.
+Use the provided non-overwriting recovery commands. Back up SQLite correctly, including data currently in the WAL, and preserve its matching session secret. Restoring only the database cannot preserve the intended existing session-cookie behavior.
 
-08 actual fullGitdiff/stagedexact58, freshbundleclone/endtag/nvm/fullnpmci/19API/build allfinishvisibly. Opaque question: what must move together when normal recovery should preserve an existing unexpired cookie session? Read+sixquiet: chosen database including validsessionrows, its matching stableprivate secret and the same origin; preserve originalpayloads and apply incidentpolicy for older revocations. Next action: two diagnostics+realHTTPSjourney on syntheticwork, then deliberate stablehost/storage/backup choice. Other collection editions/accountswitching unfinished; no paid narration/product/publication authorization implied.
+### 3. Test a real HTTPS origin
+
+Open [`scripts/https-lab.cjs`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/10-deploy-end-v0.1.2/scripts/https-lab.cjs).
+
+The local HTTPS exercise owns its temporary server and data. A temporary hostname is a test endpoint, not durable production hosting. Browser IndexedDB and service-worker state belong to an origin; a different hostname or port does not inherit local drafts.
+
+### 4. Follow the deployment and recovery procedure
+
+Open [`DEPLOYMENT.md`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/10-deploy-end-v0.1.2/DEPLOYMENT.md).
+
+Use the documented account provisioning, proxy/TLS and storage requirements. Keep passwords and secret files out of Git and screenshots. Verify a same-origin reload, a process restart and a fresh-directory server restore; browser-local data is a separate recovery concern.
+
+## Check the result before continuing
+
+Run the lifecycle and HTTPS exercises from DEPLOYMENT.md. Verify private account provisioning, restart, database/secret recovery and offline behavior on the same origin. Do not treat a temporary test tunnel as a hosted production service.
+
+From the finished checkpoint, run:
+
+```sh
+npm ci
+npm test
+npm run build
+npx playwright install chrome
+npm run test:lab:lifecycle
+npm run test:deployment:https
+npm run test:browser:navigation
+```
+
+Run browser fixtures sequentially after stopping your manual demo. The fixtures use their own test data and servers. HTTPS tests have the additional prerequisites explained in DEPLOYMENT.md; they are not a replacement for a real production deployment.
+
+## Read the code without keeping up with typing
+
+Open [FEATURE.patch](FEATURE.patch) for the entire lesson, or one numbered patch from the setup guide for a smaller change. The complete-file links show the surrounding imports, functions and event handlers. Keep your edits on your own branch, and use a separate worktree if you want to inspect a different checkpoint without disturbing them.
