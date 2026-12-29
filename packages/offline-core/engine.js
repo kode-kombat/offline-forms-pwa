@@ -327,7 +327,8 @@ export class Fieldnotes {
         ...this.snapshot.draft,
         form: {
           ...this.snapshot.draft.form,
-          [field]: value // Exercise: changing the parent does not reset room yet.
+          [field]: value,
+          ...(field === 'location' ? { room: '' } : {})
         }
       },
       dirty: true,
