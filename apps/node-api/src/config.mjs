@@ -33,8 +33,7 @@ export function runtimeConfig(env = process.env, root = process.cwd()) {
       parsed.password
     )
       throw Error('APP_ORIGIN must be a canonical HTTPS origin.');
-    // Exercise: reject a missing production path instead of choosing the development default.
-    if (!path.isAbsolute(database) || database === ':memory:')
+    if (!env.DATABASE_PATH || !path.isAbsolute(database) || database === ':memory:')
       throw Error('Production DATABASE_PATH must be an absolute persistent file path.');
     if (!['127.0.0.1', '::1'].includes(host) || env.TRUST_PROXY !== 'loopback')
       throw Error(
