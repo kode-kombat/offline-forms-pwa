@@ -921,7 +921,9 @@ export class Fieldnotes {
           failed++;
           this.deliveryNotice(error.message, id);
           if (this.snapshot.needsLogin || this.snapshot.user?.id !== ownerId) {
-            // Exercise: record why this pass stopped before the next snapshot.
+            stopReason =
+              'The connection or original server account needs attention: ' +
+              error.message;
             break;
           }
         }

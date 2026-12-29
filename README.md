@@ -1,3 +1,5 @@
+> Corrected checkpoint: `node-react/08-sync-end-v0.1.2`. Follow the revised archive START-HERE. Earlier filming commit/count references below describe historical captures; the current source manifest and new tag identify this delivery. Pending draft Open now protects the editor and rechecks the saved account. Run `npm run test:browser:navigation`; see NAVIGATION-SAFETY.md.
+
 # Part08 — Understand errors and sync the original queue
 
 Node22.19/Express5 + React19/Vite8. Complete prerequisite is reviewed07 source0b29dc4. This checkpoint adds sequential manual Sync all, explicit status counts/search/filter/pagination, actionable row errors and the last ten local delivery events per snapshot. API shape remains unchanged. Six combined new browser scenario records per390/1440 and nine inherited API/math/browser commands pass. Independent bounded technical review passed after correcting scheduler/batch coordination and interrupted-summary reporting. Portable coordination regression fixtures are included; immutable source delivery, teaching/media/hosting remain separate checks. Teaching/media/hosting/other collection editions are separate and incomplete.
