@@ -6,6 +6,31 @@ import './style.css';
 
 const engine = new Fieldnotes();
 const run = (task) => engine.safe(task);
+function Photo({ photo, busy }) {
+  const [url, setURL] = useState('');
+  useEffect(() => {
+    const next = ''; // Exercise: create a preview from stored bytes.
+    setURL(next);
+    return () => {}; // Exercise: release its temporary URL.
+  }, [photo]);
+  return (
+    <li className="photo">
+      <img src={url} alt={photo.name} />
+      <span>{photo.name}</span>
+      <span>
+        {Math.ceil(photo.bytes.byteLength / 1024)} KiB · {photo.width} × {photo.height}
+      </span>
+      <button
+        type="button"
+        className="secondary"
+        disabled={busy}
+        onClick={() => run(() => engine.removePhoto(photo.id))}
+      >
+        Remove {photo.name}
+      </button>
+    </li>
+  );
+}
 function App() {
   const state = useSyncExternalStore(engine.subscribe, engine.getSnapshot);
   const [search, setSearch] = useState(''),
@@ -29,11 +54,11 @@ function App() {
   );
   return (
     <main>
-      <p className="eyebrow">FIELDNOTES / PART03 / NODE + REACT</p>
-      <h1>Save a draft on this device.</h1>
+      <p className="eyebrow">FIELDNOTES / PART04 / NODE + REACT</p>
+      <h1>Keep photos with an offline draft.</h1>
       <p className="intro">
-        A local save is complete only after the browser commits it. This checkpoint does
-        not upload forms to a server.
+        Save the text and photo bytes together on this device. A preview is unsaved
+        until Save draft commits it. This checkpoint does not upload forms.
       </p>
       <OfflineShell />
       {!state.draft && <div role="status">{state.notice}</div>}
@@ -155,6 +180,33 @@ function App() {
                       maxLength={6000}
                       onChange={(event) => engine.edit('notes', event.target.value)}
                     />
+                    <section className="photos" aria-labelledby="photo-title">
+                      <h2 id="photo-title">Photos</h2>
+                      <p className="hint">
+                        Up to four JPEG, PNG or WebP images; 2 MiB each, 6 MiB total, up
+                        to 12 megapixels each. Photos remain unsaved until Save draft
+                        completes.
+                      </p>
+                      <label>
+                        Add photos
+                        <input
+                          type="file"
+                          name="photos"
+                          accept="image/jpeg,image/png,image/webp"
+                          multiple
+                          onChange={(event) => {
+                            const files = [...event.target.files];
+                            event.target.value = '';
+                            engine.notify('Exercise: connect selected photo bytes.');
+                          }}
+                        />
+                      </label>
+                      <ul className="photo-list">
+                        {state.draft.photos.map((photo) => (
+                          <Photo key={photo.id} photo={photo} busy={state.busy} />
+                        ))}
+                      </ul>
+                    </section>
                     <div className="actions">
                       <button type="submit">Save draft</button>
                       <button
@@ -228,8 +280,8 @@ function App() {
         </>
       )}
       <aside>
-        Clearing browser data can remove local-only drafts. Photo attachments and server
-        delivery are later features.
+        Clearing browser data can remove local-only drafts and photos. Saved images
+        retain their original bytes. Server delivery is a later feature.
       </aside>
     </main>
   );

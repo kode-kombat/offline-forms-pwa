@@ -19,6 +19,7 @@
     "test:browser": "npm run build && node tests/drafts-browser.cjs",
     "test:browser:shell": "npm run build && node tests/shell-browser.cjs",
     "test:browser:storage": "npm run build && node tests/storage-browser.cjs",
+    "test:browser:photos": "npm run build && node tests/photos-browser.cjs",
     "test:browser:navigation": "npm run build && node tests/navigation-browser.cjs"
   },
   "devDependencies": {

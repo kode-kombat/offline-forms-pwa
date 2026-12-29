@@ -1,5 +1,6 @@
 import { all, read, put, change } from './storage.js';
 import { withIdentityLock } from './identity.js';
+import { preparePhotos } from './photos.js';
 
 const empty = () => ({ title: '', notes: '' });
 const forNotice = (error, noticeFor) => Object.assign(error, { noticeFor });
@@ -321,6 +322,35 @@ export class Fieldnotes {
       },
       dirty: true,
       saveStatus: 'Unsaved changes'
+    });
+  }
+  async addPhotos(files) {
+    return this.exclusive(async () => {
+      const draft = this.snapshot.draft;
+      if (!draft) throw Error('Open a draft before attaching photos.');
+      const entries = await preparePhotos(files, draft.photos);
+      if (!entries.length) return;
+      this.set({
+        draft: { ...draft, photos: [...draft.photos, ...entries] },
+        dirty: true,
+        saveStatus: 'Unsaved changes',
+        noticeFor: 'save',
+        notice:
+          'Photos added to this draft. Save draft to keep their bytes on this device.'
+      });
+    });
+  }
+  async removePhoto(id) {
+    return this.exclusive(async () => {
+      const draft = this.snapshot.draft;
+      if (!draft) return;
+      this.set({
+        draft: { ...draft, photos: draft.photos.filter((photo) => photo.id !== id) },
+        dirty: true,
+        saveStatus: 'Unsaved changes',
+        noticeFor: 'save',
+        notice: 'Photo removed from the editor. Save draft to commit the removal.'
+      });
     });
   }
   async save() {
