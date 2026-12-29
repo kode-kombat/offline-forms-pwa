@@ -87,7 +87,15 @@ function App() {
             const form = e.currentTarget,
               data = new FormData(form);
             run(async () => {
-              setNotice('Login handler is not connected yet.');
+              await api('session');
+              const result = await api('login', {
+                username: data.get('username'),
+                password: data.get('password')
+              });
+              setUser(result.user);
+              form.reset();
+              await checkSession();
+              setNotice('Signed in. Reload to check session persistence.');
             });
           }}
         >
