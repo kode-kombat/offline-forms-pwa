@@ -72,7 +72,7 @@ Open http://127.0.0.1:54261. Keep the API running in the first terminal. The fro
 npm test
 npm run test:scheduler
 npm run build
-npx playwright install chromium
+npx playwright install chrome
 npm run test:browser:navigation
 ```
 
