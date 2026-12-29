@@ -138,3 +138,43 @@ test('private responses are uncached and unsupported methods fail', () =>
     assert.equal((await client.call('lookups', {})).status, 405);
     assert.equal((await client.call('not-present')).status, 404);
   }));
+
+test('expired short access requires real cookie-session renewal before protected reads', () =>
+  fixture(
+    async (client) => {
+      const signed = await client.login();
+      const original = signed.data.user.id;
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      const expired = await client.call('lookups');
+      assert.equal(expired.status, 401);
+      assert.equal(expired.data.error.code, 'access_expired');
+      const session = await client.call('session');
+      assert.equal(session.data.user, null);
+      assert.equal(session.data.renewalAvailable, true);
+      const renewed = await client.call('renew', {});
+      assert.equal(renewed.status, 200);
+      assert.equal(renewed.data.user.id, original);
+      assert.equal((await client.call('lookups')).status, 200);
+    },
+    { accessDurationMs: 300 }
+  ));
+
+test('renewal retains CSRF and same-origin checks and cannot restore a destroyed session', () =>
+  fixture(async (client) => {
+    await client.login();
+    assert.equal(
+      (await client.call('renew', {}, { 'X-CSRF-Token': 'invalid' })).status,
+      403
+    );
+    assert.equal(
+      (await client.call('renew', {}, { Origin: 'https://other.invalid' })).status,
+      403
+    );
+    assert.equal((await client.call('renew', {})).status, 200);
+    await client.call('logout', {});
+    await client.call('session');
+    const denied = await client.call('renew', {});
+    assert.equal(denied.status, 401);
+    assert.equal(denied.data.error.code, 'auth');
+    assert.equal((await client.call('session')).data.renewalAvailable, false);
+  }));

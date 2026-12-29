@@ -1,11 +1,12 @@
-# API contract: Node checkpoint08
+# API contract: Node checkpoint09
 
-This document describes the Node/Express implementation in this checkpoint. Other backends/frontends and the advertised nine pairings have **not** been implemented or verified here. A schema or this document alone does not establish interoperability. Full-account switching and renewed-session recovery remain later work. Inherited07 retry behavior and the new08dashboard/batch implementation have bounded local technical passes; the wire endpoints below retain checkpoint06 shape. Valid Retry-After on429/503 is used as a stored lower bound by the client.
+This document describes the Node/Express implementation in this checkpoint. Other backends/frontends and the advertised nine pairings have **not** been implemented or verified here. A schema or this document alone does not establish interoperability. Full-account switching remains later work. Checkpoint09 adds cookie-session short-access renewal and original-owner relogin resumption; its bounded local technical review passes. Inherited07 retry behavior and the new08dashboard/batch implementation have bounded local technical passes; the wire endpoints below retain checkpoint06 shape. Valid Retry-After on429/503 is used as a stored lower bound by the client.
 
 All endpoints share the app's origin. Protected responses use Cache-Control: no-store and stay outside the public worker cache. Session identity comes from the HttpOnly, SameSite=Lax cookie. Mutations require the current X-CSRF-Token from session/login responses; a supplied Origin must match the app's expected origin. The browser sends credentials same-origin. Server cookies are Secure in configured production mode.
 
 - GET /api/health: public status/backend/contractVersion.
-- GET /api/session: `{user: null | {id: string, name: string}, csrfToken: string}`.
+- GET /api/session: `{user: null | {id: string, name: string}, renewalAvailable: boolean, csrfToken: string}`. user requires current short access; renewalAvailable indicates an existing server session can attempt renewal. It does not itself grant protected access.
+- POST /api/renew: `{}`; existing session cookie plus CSRF/origin checks; extends short access for that server account and returns `{user, csrfToken}`. No server session returns401auth. Protected endpoints return401access_expired for expired short access. The client may renew/replay once and must retain the original local owner/operation payload.
 - POST /api/login: `{username, password}`; returns user and a new CSRF token after session regeneration. Rate limited.
 - POST /api/logout: `{}`; destroys the session and clears its cookie. A local lock and deferred server sign-out are separate concerns.
 - GET /api/lookups: authenticated `{version, locations: [{id,name,rooms: string[]}], categories: string[]}`. Cached copies do not override server submission validation.

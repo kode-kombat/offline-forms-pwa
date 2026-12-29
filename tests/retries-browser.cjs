@@ -317,15 +317,11 @@ async function save(p) {
       assert.equal(count(x.id), 0);
       assert.equal((await state(p)).find((r) => r.id === x.id).attempts, 1);
       await login(p);
-      await delay(1200);
-      await status(x.row, 'auth');
-      await x.row
-        .getByRole('button', { name: 'Send Expired account report', exact: true })
-        .click();
       await status(x.row, 'sent');
+      assert.equal(count(x.id), 1);
       results.push({
         width,
-        authFailureStopsAutomaticRetryAndOriginalOwnerCanManuallyResume: true
+        authFailureStopsUntilOriginalOwnerLoginThenAutomaticallyResumes: true
       });
       const old = [...LOOKUPS.categories];
       LOOKUPS.categories.splice(0, LOOKUPS.categories.length, 'Other');

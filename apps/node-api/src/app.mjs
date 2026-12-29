@@ -14,10 +14,17 @@ export function createApp(options = {}) {
     production = false,
     demo = false,
     staticRoot = null,
-    trustProxy = false
+    trustProxy = false,
+    accessDurationMs = 5 * 60 * 1000
   } = options;
   if (production && (secret.length < 32 || secret.startsWith('local-test')))
     throw Error('Production requires SESSION_SECRET.');
+  if (
+    !Number.isFinite(accessDurationMs) ||
+    accessDurationMs < 1 ||
+    accessDurationMs > 86400000
+  )
+    throw Error('Access duration must be between1ms and one day.');
   const db = openDatabase(database);
   if (demo) seedDemo(db);
   const store = new SQLiteSessions(db),
@@ -44,6 +51,7 @@ export function createApp(options = {}) {
         '/session': 'GET',
         '/login': 'POST',
         '/logout': 'POST',
+        '/renew': 'POST',
         '/lookups': 'GET',
         '/submissions': 'GET, POST'
       }[req.path] ||
@@ -80,8 +88,18 @@ export function createApp(options = {}) {
     })
   );
   const { generateToken, csrfSynchronisedProtection } = csrfSync();
+  const currentAccess = (req) =>
+    Boolean(
+      req.session.user &&
+      Number.isFinite(req.session.accessUntil) &&
+      req.session.accessUntil > Date.now()
+    );
   app.get('/api/session', (req, res) =>
-    res.json({ user: req.session.user || null, csrfToken: generateToken(req) })
+    res.json({
+      user: currentAccess(req) ? req.session.user : null,
+      renewalAvailable: Boolean(req.session.user && !currentAccess(req)),
+      csrfToken: generateToken(req)
+    })
   );
   app.use('/api', (req, res, next) => {
     if (
@@ -117,11 +135,28 @@ export function createApp(options = {}) {
       req.session.regenerate((error) => (error ? reject(error) : resolve()))
     );
     req.session.user = user;
+    req.session.accessUntil = Date.now() + accessDurationMs;
     const csrfToken = generateToken(req);
     await new Promise((resolve, reject) =>
       req.session.save((error) => (error ? reject(error) : resolve()))
     );
     res.json({ user, csrfToken });
+  });
+  // Renewal uses the existing server-side session, HttpOnly cookie and CSRF library.
+  // There is no bearer/refresh credential stored in browser JavaScript or public cache.
+  app.post('/api/renew', async (req, res) => {
+    if (!req.session.user)
+      return res
+        .status(401)
+        .json({
+          error: { code: 'auth', message: 'Sign in again to renew server access.' }
+        });
+    req.session.accessUntil = Date.now() + accessDurationMs;
+    const csrfToken = generateToken(req);
+    await new Promise((resolve, reject) =>
+      req.session.save((error) => (error ? reject(error) : resolve()))
+    );
+    res.json({ user: req.session.user, csrfToken });
   });
   app.post('/api/logout', async (req, res) => {
     await new Promise((resolve, reject) =>
@@ -134,6 +169,27 @@ export function createApp(options = {}) {
       path: '/'
     });
     res.json({ ok: true });
+  });
+  app.use('/api', (req, res, next) => {
+    if (!req.session.user)
+      return res
+        .status(401)
+        .json({
+          error: {
+            code: 'auth',
+            message: 'Sign in before accessing saved reports and choices.'
+          }
+        });
+    if (!currentAccess(req))
+      return res
+        .status(401)
+        .json({
+          error: {
+            code: 'access_expired',
+            message: 'Short server access expired. Renew this session or sign in again.'
+          }
+        });
+    next();
   });
   app.get('/api/lookups', (req, res) => {
     if (!req.session.user)
