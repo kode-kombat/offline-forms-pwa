@@ -1,0 +1,38 @@
+name: Tutorial checkpoints
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checkpoints:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        checkpoint: ["node-react/01-auth-start", "node-react/01-auth-end", "node-react/02-shell-start", "node-react/02-shell-end", "node-react/03-drafts-start", "node-react/03-drafts-end", "node-react/04-photos-start", "node-react/04-photos-end", "node-react/05-references-start", "node-react/05-references-end", "node-react/06-outbox-start", "node-react/06-outbox-end", "node-react/07-retries-start", "node-react/07-retries-end", "node-react/08-sync-start", "node-react/08-sync-end", "node-react/09-session-start", "node-react/09-session-end", "node-react/10-deploy-start", "node-react/10-deploy-end"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.checkpoint }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.19.0
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+  navigation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.19.0
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser:navigation
