@@ -1,0 +1,20 @@
+{
+  "name": "@fieldnotes/react-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 54261 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 54261 --strictPort"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@fieldnotes/offline-core": "*"
+  },
+  "devDependencies": {
+    "vite": "8.4.6",
+    "@vitejs/plugin-react": "6.4.0"
+  }
+}

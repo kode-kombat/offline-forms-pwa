@@ -1,0 +1,13 @@
+diff --git a/packages/offline-core/engine.js b/packages/offline-core/engine.js
+index bc2d481..3b9a0e4 100644
+--- a/packages/offline-core/engine.js
++++ b/packages/offline-core/engine.js
+@@ -394,7 +394,7 @@ export class Fieldnotes {
+           savedAt: Date.now(),
+           downloadId: crypto.randomUUID()
+         };
+-        // Exercise: commit accepted lists before reporting offline readiness.
++        await putReferenceSet(ownerId, value);
+         if (this.snapshot.user?.id !== ownerId) return;
+         this.set({
+           references: value,
