@@ -20,4 +20,10 @@ Local unlocked identity grants no server authority. Logout saves dirty text, loc
 
 Build-fingerprinted public worker, waiting updates, missing-asset404, origin/CSRF and API cache exclusions remain. The shell test uses current draft UI headings/controls. Its cleanup touches shell caches, not draft storage.
 
-Independent technical revision2 passes the bounded local implementation. Fresh source delivery, companion deployment, coding-video review and owner approval remain separate gates; a source pass alone does not complete the tutorial.
+Independent technical revision5 passes the bounded local implementation. Fresh source delivery, companion deployment, coding-video review and owner approval remain separate gates; a source pass alone does not complete the tutorial.
+
+## Session-recovery notice ownership
+
+The initial v0.1.0 source could retain a connection-failure notice after a valid session recovered. checkSession now records its own API failure, marks that check unverified, and clears/replaces only its own still-current notice after success. Storage and conflict notices are not erased. Draft browser tests include actual offline recovery, temporary503 recovery and quota-warning preservation across a successful session check. This source correction requires a new immutable end tag and renewed tutorial artifacts; old passes do not certify the revision.
+
+Status messages now carry a transient noticeFor origin. Session recovery resolves session/connection hints (and a login warning only after actual authentication); save success resolves save errors; confirmed deferred logout resolves logout retry guidance. Unrelated quota/conflict/credential warnings retain priority. Tests cover recovery to anonymous and authenticated states, save retry, deferred logout and credential-warning preservation. Notice routing is client UI state, not persisted data or server authorization.

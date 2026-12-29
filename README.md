@@ -1,6 +1,6 @@
 # Part03 — Save and reopen drafts offline
 
-This standalone Node/Express + React/Vite checkpoint includes completed login and offline-shell code. Start: node-react/03-drafts-start-v0.1.0 at95607433248c46bfdf3bb4816663ebe745790775. Finished feature tag: node-react/03-drafts-end-v0.1.0. The supplied checkpoint manifest records its exact commit.
+This standalone Node/Express + React/Vite checkpoint includes completed login and offline-shell code. Start: node-react/03-drafts-start-v0.1.0 at95607433248c46bfdf3bb4816663ebe745790775. Finished feature tag: node-react/03-drafts-end-v0.1.1. The supplied checkpoint manifest records its exact commit.
 
 ## Run it
 
@@ -54,6 +54,10 @@ npm run test:browser:storage
 
 Install Chrome first, or use PWA_BROWSER=chromium with Playwright Chromium installed. Tests use temporary origins/databases; they do not clear ordinary app data. They build the real app, run Chrome390/1440 and write ignored .local/draft-proof and .local/shell-proof evidence. The shell suite rebuilds a version to check waiting updates and missing-asset recovery.
 
-Draft checks cover committed reload, offline saves, dirty text during session checks, quota rejection, request success followed by abort, stale-tab conflict/copy, logout preservation/locking and wrong-account rejection. The storage suite also checks a transient database-opening denial with retry and existing notes preserved, a blocked version1 upgrade followed by close/retry, and a continuing denial without a false Saved status. Independent technical revision2 passes the bounded source behavior; video, public deployment and owner review are separate.
+Draft checks cover committed reload, offline saves, dirty text during session checks, quota rejection, request success followed by abort, stale-tab conflict/copy, logout preservation/locking and wrong-account rejection. The storage suite also checks a transient database-opening denial with retry and existing notes preserved, a blocked version1 upgrade followed by close/retry, and a continuing denial without a false Saved status. Independent technical revision5 passes the bounded source behavior; video, public deployment and owner review are separate.
 
 One planned product contains every approved edition, including separate full-stack Next.js and C# Razor Pages. Public code does not require a separate starter purchase. Pricing, licensing, publication and deployment remain separate decisions.
+
+## Clear recovered session errors without hiding save errors
+
+A failed session check marks server identity unverified and remembers the notice from that check. A later successful check replaces that notice only if it is still the current message. An intervening quota/conflict warning must remain visible; a recovered network does not mean a failed local save was accepted. Tests cover offline and HTTP503 recovery plus retained quota/save-failed warnings. The earlier v0.1.0 tag remains immutable historical source with the stale-notice flaw.

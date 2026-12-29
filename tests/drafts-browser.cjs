@@ -121,6 +121,86 @@ async function saved(page) {
       await p
         .getByRole('heading', { name: /Server session checked: Holmes/ })
         .waitFor();
+      await p.waitForFunction(
+        () =>
+          !document
+            .querySelector('main')
+            .innerText.includes('Could not reach the server.')
+      );
+      await p.route('**/api/session', (route) =>
+        route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: {
+              code: 'temporary',
+              message: 'Temporary session-check failure fixture.'
+            }
+          })
+        })
+      );
+      await p
+        .getByRole('button', { name: 'Check server session', exact: true })
+        .click();
+      await p.getByRole('heading', { name: /Saved local workspace: Holmes/ }).waitFor();
+      await p
+        .getByText('Temporary session-check failure fixture.', { exact: true })
+        .waitFor();
+      await p.unroute('**/api/session');
+      await p
+        .getByRole('button', { name: 'Check server session', exact: true })
+        .click();
+      await p
+        .getByRole('heading', { name: /Server session checked: Holmes/ })
+        .waitFor();
+      await p.waitForFunction(
+        () =>
+          !document
+            .querySelector('main')
+            .innerText.includes('Temporary session-check failure fixture.')
+      );
+      await p.route('**/api/session', (route) =>
+        route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: { message: 'Second temporary session fixture.' }
+          })
+        })
+      );
+      await p
+        .getByRole('button', { name: 'Check server session', exact: true })
+        .click();
+      await p.getByText('Second temporary session fixture.', { exact: true }).waitFor();
+      await p.unroute('**/api/session');
+      await p.route('**/api/session', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ user: null })
+        })
+      );
+      await p
+        .getByRole('button', { name: 'Check server session', exact: true })
+        .click();
+      await p
+        .getByText('Server is reachable. Sign in again to verify this workspace.', {
+          exact: true
+        })
+        .waitFor();
+      await p.unroute('**/api/session');
+      await p
+        .getByRole('button', { name: 'Check server session', exact: true })
+        .click();
+      await p
+        .getByRole('heading', { name: /Server session checked: Holmes/ })
+        .waitFor();
+      await p.waitForFunction(
+        () =>
+          !document
+            .querySelector('main')
+            .innerText.includes('Sign in again to verify this workspace.')
+      );
       await p
         .getByLabel('Notes', { exact: true })
         .fill('Unsaved text must survive a repeated server check.');
@@ -155,12 +235,22 @@ async function saved(page) {
         (await rows(p))[0].form.notes,
         'Keep this text after a quota failure.'
       );
+      await p
+        .getByRole('button', { name: 'Check server session', exact: true })
+        .click();
+      await delay(250);
+      await p.getByText('Device storage is full.', { exact: false }).waitFor();
+      assert((await p.locator('.save-state').innerText()).includes('Save failed'));
       await p.evaluate(() => {
         IDBObjectStore.prototype.put = window.originalPut;
         delete window.originalPut;
       });
       await p.getByRole('button', { name: 'Save draft', exact: true }).click();
       await saved(p);
+      await p.waitForFunction(
+        () =>
+          !document.querySelector('main').innerText.includes('Device storage is full.')
+      );
       await p.evaluate(() => {
         window.originalPut = IDBObjectStore.prototype.put;
         IDBObjectStore.prototype.put = function (value, ...rest) {
@@ -205,6 +295,13 @@ async function saved(page) {
         'The second tab has its own unsaved edit.'
       );
       await second
+        .getByRole('button', { name: 'Check server session', exact: true })
+        .click();
+      await delay(250);
+      await second
+        .getByText('This draft changed in another tab.', { exact: false })
+        .waitFor();
+      await second
         .getByRole('button', { name: 'Save separate copy', exact: true })
         .click();
       await saved(second);
@@ -233,6 +330,55 @@ async function saved(page) {
       await login(p);
       await p.getByLabel('Notes', { exact: true }).waitFor();
       assert((await rows(p)).every((row) => row.ownerId === '1'));
+      await p
+        .getByLabel('Notes', { exact: true })
+        .fill('Preserve this draft through deferred offline sign-out.');
+      await context.setOffline(true);
+      await p.getByRole('button', { name: 'Sign out and lock', exact: true }).click();
+      await p
+        .getByText('Locked on this device. Reconnect and retry server sign-out.', {
+          exact: true
+        })
+        .waitFor();
+      await context.setOffline(false);
+      await p
+        .getByText('Server sign-out completed. Local drafts remain locked.', {
+          exact: true
+        })
+        .waitFor();
+      assert.equal(
+        await p
+          .getByRole('button', { name: 'Retry server sign-out', exact: true })
+          .count(),
+        0
+      );
+      assert.equal(
+        await p.evaluate(
+          async () =>
+            (await (await fetch('/api/session', { cache: 'no-store' })).json()).user
+        ),
+        null
+      );
+      await p.getByLabel('Username', { exact: true }).fill('Holmes');
+      await p.getByLabel('Password', { exact: true }).fill('wrong fixture password');
+      await p.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await p.waitForFunction(() =>
+        [...document.querySelectorAll('[role=status]')].some((el) =>
+          /password/i.test(el.textContent)
+        )
+      );
+      const credentialMessage = await p.locator('main > [role=status]').innerText();
+      await delay(1200);
+      assert.equal(
+        await p.locator('main > [role=status]').innerText(),
+        credentialMessage
+      );
+      await login(p);
+      await p.getByLabel('Notes', { exact: true }).waitFor();
+      assert.equal(
+        await p.getByLabel('Notes', { exact: true }).inputValue(),
+        'Preserve this draft through deferred offline sign-out.'
+      );
       await p.screenshot({
         path: path.join(root, `.local/draft-proof/draft-${width}.png`),
         fullPage: true
@@ -246,10 +392,17 @@ async function saved(page) {
         offlineSaveReload: true,
         privateApiNetworkOnly: true,
         dirtyTextSurvivesSessionCheck: true,
+        staleNetworkAnd503SessionErrorsClearAfterRecovery: true,
+        anonymousRecoveryNoticeUpdatesAfterAuthentication: true,
+        quotaWarningSurvivesSessionCheck: true,
+        successfulSaveRetryClearsOnlySaveWarning: true,
+        conflictWarningSurvivesSessionCheck: true,
         quotaFailureNotLabelledSaved: true,
         requestSuccessFollowedByAbortNotSaved: true,
         staleRevisionRejectedAndCopied: true,
         logoutPreservesAndLocks: true,
+        deferredLogoutConfirmationReplacesRetryHint: true,
+        credentialWarningSurvivesLockReconciliation: true,
         wrongAccountCannotAdopt: true,
         noPageOverflow: true
       });

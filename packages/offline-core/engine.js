@@ -2,6 +2,7 @@ import { all, read, put, change } from './storage.js';
 import { withIdentityLock } from './identity.js';
 
 const empty = () => ({ title: '', notes: '' });
+const forNotice = (error, noticeFor) => Object.assign(error, { noticeFor });
 export class Fieldnotes {
   constructor() {
     this.listeners = new Set();
@@ -16,6 +17,7 @@ export class Fieldnotes {
       busy: false,
       saveStatus: 'Not saved yet',
       notice: '',
+      noticeFor: null,
       records: []
     };
     try {
@@ -38,8 +40,8 @@ export class Fieldnotes {
     this.snapshot = { ...this.snapshot, ...patch };
     for (const fn of this.listeners) fn();
   }
-  notify(notice) {
-    this.set({ notice });
+  notify(notice, noticeFor = 'general') {
+    this.set({ notice, noticeFor });
   }
   broadcast() {
     this.channel?.postMessage({ changed: true });
@@ -48,7 +50,10 @@ export class Fieldnotes {
     try {
       return await fn();
     } catch (error) {
-      this.notify(error.message || 'The operation did not complete.');
+      this.notify(
+        error.message || 'The operation did not complete.',
+        error.noticeFor || 'general'
+      );
     }
   }
   async exclusive(fn) {
@@ -76,7 +81,10 @@ export class Fieldnotes {
       });
     } catch {
       this.set({ needsLogin: true });
-      throw Error('Could not reach the server. Local save status is shown separately.');
+      throw forNotice(
+        Error('Could not reach the server. Local save status is shown separately.'),
+        'connection'
+      );
     }
     const data = await response.json();
     if (data.csrfToken) this.csrf = data.csrfToken;
@@ -85,7 +93,16 @@ export class Fieldnotes {
         await this.api('session');
         return this.api(route, body, false);
       }
-      throw Error(data.error?.message || 'The server request did not complete.');
+      throw forNotice(
+        Error(data.error?.message || 'The server request did not complete.'),
+        response.status >= 500
+          ? 'connection'
+          : route === 'login'
+            ? 'login'
+            : ['session', 'logout'].includes(route)
+              ? 'session'
+              : 'general'
+      );
     }
     return data;
   }
@@ -98,7 +115,7 @@ export class Fieldnotes {
           owner = await read('device-owner');
           if (owner?.locked) this.set({ logoutPending: Boolean(owner.logoutPending) });
           else if (owner) await this.enter(owner.user, false);
-          this.set({ ready: true, storageError: false, notice: '' });
+          this.set({ ready: true, storageError: false, notice: '', noticeFor: null });
         })
       );
       if (!this.timer) {
@@ -124,6 +141,7 @@ export class Fieldnotes {
       this.set({
         ready: true,
         storageError: true,
+        noticeFor: 'storage',
         notice:
           'Could not open this workspace. Allow storage or close older app tabs, then retry. ' +
           error.message
@@ -146,8 +164,11 @@ export class Fieldnotes {
     const owner = await read('device-owner');
     if (owner && owner.user.id !== user.id) {
       await this.api('logout', {});
-      throw Error(
-        'This single-account workspace belongs to another account. Sign in to its original account; saved work cannot transfer.'
+      throw forNotice(
+        Error(
+          'This single-account workspace belongs to another account. Sign in to its original account; saved work cannot transfer.'
+        ),
+        'login'
       );
     }
     if (owner?.locked && !authenticated)
@@ -172,13 +193,35 @@ export class Fieldnotes {
     return withIdentityLock(async () => {
       const owner = await read('device-owner');
       if (owner?.locked) return;
-      const data = await this.api('session');
+      const data = await this.api('session').catch((error) => {
+        error.noticeFor = 'session';
+        this.set({ needsLogin: true });
+        throw error;
+      });
       if (!data.user) {
         this.set({ needsLogin: true });
+        this.clearSessionFailure(false);
         return;
       }
       await this.enter(data.user, true);
+      this.clearSessionFailure(true);
     });
+  }
+  clearSessionFailure(authenticated) {
+    // Exercise: resolve only the recovered session's notice.
+  }
+  clearEditorNotice() {
+    if (['save', 'general'].includes(this.snapshot.noticeFor)) this.notify('', null);
+  }
+  updateLogoutNotice(owner) {
+    if (
+      owner?.locked &&
+      !owner.logoutPending &&
+      ['logout', 'connection'].includes(this.snapshot.noticeFor)
+    )
+      this.notify('Server sign-out completed. Local drafts remain locked.', 'logout');
+    else if (!owner?.locked && this.snapshot.noticeFor === 'logout')
+      this.notify('', null);
   }
   async login(username, password) {
     return this.exclusive(async () => {
@@ -198,7 +241,7 @@ export class Fieldnotes {
           } catch {}
           throw error;
         }
-        this.notify('Signed in. Saved drafts remain on this device.');
+        this.notify('Signed in. Saved drafts remain on this device.', 'session');
       });
     });
   }
@@ -219,9 +262,15 @@ export class Fieldnotes {
         this.broadcast();
         try {
           await this.finishLogout();
-          this.notify('Signed out. Saved drafts are locked for this account.');
+          this.notify(
+            'Signed out. Saved drafts are locked for this account.',
+            'logout'
+          );
         } catch {
-          this.notify('Locked on this device. Reconnect and retry server sign-out.');
+          this.notify(
+            'Locked on this device. Reconnect and retry server sign-out.',
+            'logout'
+          );
         }
       });
     });
@@ -230,14 +279,20 @@ export class Fieldnotes {
     const owner = await read('device-owner');
     if (!owner?.locked || !owner.logoutPending) {
       this.set({ logoutPending: false });
+      this.updateLogoutNotice(owner);
       return;
     }
-    await this.api('session');
-    await this.api('logout', {});
-    await change('device-owner', (row) =>
-      row?.locked ? { ...row, logoutPending: false } : undefined
-    );
+    try {
+      await this.api('session');
+      await this.api('logout', {});
+      await change('device-owner', (row) =>
+        row?.locked ? { ...row, logoutPending: false } : undefined
+      );
+    } catch (error) {
+      throw forNotice(error, 'logout');
+    }
     this.set({ logoutPending: false });
+    this.updateLogoutNotice(await read('device-owner'));
     this.broadcast();
   }
   flushLogout() {
@@ -284,13 +339,16 @@ export class Fieldnotes {
       );
     } catch (error) {
       this.set({ saveStatus: 'Save failed — not saved', dirty: true });
-      if (error.name === 'QuotaExceededError')
-        throw Error(
-          'Device storage is full. Keep this page open and copy your text; free space and retry.'
-        );
-      throw error;
+      const failure =
+        error.name === 'QuotaExceededError'
+          ? Error(
+              'Device storage is full. Keep this page open and copy your text; free space and retry.'
+            )
+          : error;
+      throw forNotice(failure, 'save');
     }
     this.set({ draft: next, dirty: false, saveStatus: 'Saved on this device' });
+    // Exercise: resolve an earlier failed-save notice after commit.
     await this.refresh();
     this.broadcast();
     return next;
@@ -306,14 +364,18 @@ export class Fieldnotes {
         dirty: true
       });
       await this.save();
-      this.notify('Saved a separate draft. The original remains intact.');
+      this.notify('Saved a separate draft. The original remains intact.', 'save');
     });
   }
   async newDraft() {
     if (this.snapshot.busy) return;
     if (this.snapshot.dirty)
-      throw Error('Save the current text before starting another draft.');
+      throw forNotice(
+        Error('Save the current text before starting another draft.'),
+        'save'
+      );
     this.set({ draft: this.blank(), dirty: false, saveStatus: 'Not saved yet' });
+    this.clearEditorNotice();
   }
   async openDraft(id) {
     return this.exclusive(async () => {
@@ -352,6 +414,7 @@ export class Fieldnotes {
     const owner = await read('device-owner');
     if (!this.snapshot.user) {
       this.set({ logoutPending: Boolean(owner?.locked && owner.logoutPending) });
+      this.updateLogoutNotice(owner);
       return;
     }
     if (owner?.locked || owner?.user?.id !== this.snapshot.user.id) {
