@@ -9,9 +9,9 @@ const run = (task) => engine.safe(task);
 function Photo({ photo, busy }) {
   const [url, setURL] = useState('');
   useEffect(() => {
-    const next = ''; // Exercise: create a preview from stored bytes.
+    const next = URL.createObjectURL(new Blob([photo.bytes], { type: photo.type }));
     setURL(next);
-    return () => {}; // Exercise: release its temporary URL.
+    return () => URL.revokeObjectURL(next);
   }, [photo]);
   return (
     <li className="photo">
@@ -197,7 +197,7 @@ function App() {
                           onChange={(event) => {
                             const files = [...event.target.files];
                             event.target.value = '';
-                            engine.notify('Exercise: connect selected photo bytes.');
+                            run(() => engine.addPhotos(files));
                           }}
                         />
                       </label>
