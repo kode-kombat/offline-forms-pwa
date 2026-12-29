@@ -1,0 +1,7 @@
+{
+  "name": "@fieldnotes/offline-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./engine.js"
+}

@@ -1,0 +1,31 @@
+diff --git a/apps/react-web/src/main.jsx b/apps/react-web/src/main.jsx
+index cdb8003..dca3f31 100644
+--- a/apps/react-web/src/main.jsx
++++ b/apps/react-web/src/main.jsx
+@@ -43,7 +43,11 @@ function App() {
+     try {
+       await task();
+     } catch (error) {
+-      setNotice(error.message || 'Could not reach the server.');
++      setNotice(
++        navigator.onLine
++          ? error.message || 'Could not reach the server.'
++          : 'Offline: the interface reopened, but server identity cannot be checked. Reconnect to sign in or inspect protected data.'
++      );
+     } finally {
+       setBusy(false);
+     }
+diff --git a/apps/react-web/src/offline-shell.jsx b/apps/react-web/src/offline-shell.jsx
+index 75ceb90..e0940b5 100644
+--- a/apps/react-web/src/offline-shell.jsx
++++ b/apps/react-web/src/offline-shell.jsx
+@@ -37,7 +37,8 @@ export function OfflineShell() {
+       );
+     };
+     navigator.serviceWorker.addEventListener('controllerchange', update);
+-    Promise.reject(new Error('Exercise: register the generated worker here.'))
++    navigator.serviceWorker
++      .register('/sw.js', { updateViaCache: 'none' })
+       .then((value) => {
+         registration = value;
+         update();
