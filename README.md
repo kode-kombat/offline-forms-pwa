@@ -1,5 +1,3 @@
-> Current checkout: **Part 10 end**. This lesson feature is complete; later features may not be present.
-
 # Offline Forms PWA — Node.js + React
 
 Build an offline forms app with persistent login, local drafts and photos, cached dropdowns, an upload queue, automatic retries, manual sync, session recovery and HTTPS setup.
