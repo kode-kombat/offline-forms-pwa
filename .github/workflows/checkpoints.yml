@@ -35,5 +35,5 @@ jobs:
           node-version: 22.19.0
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chrome
       - run: npm run test:browser:navigation
