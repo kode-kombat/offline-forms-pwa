@@ -1,25 +1,49 @@
-# Lesson 07: detailed coding notes
+# 07. Persist automatic retries — file-by-file guide
 
-[Start here](README.md) for public-repository setup, ordered changes and final corrections. The scene notes below describe the recorded exercises; some intermediate states deliberately fail. The final step and finish branch contain the reviewed source.
+[Setup and ordered changes](README.md) · [Starter](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/07-retries-start) · [Finished code](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/07-retries-end-v0.1.2)
 
-# Part07 ordered source/action plan
+Start with this lesson’s README. Keep its numbered changes beside your editor. Each change links to a patch and a complete source checkpoint; do one change, inspect the browser, then continue. You do not need private recording tools, rehearsal diagnostics or any purchase.
 
-Pins: start0037b6f7744c7ba8ef777021df4b1b873363ea45/tag07-retries-start-v0.1.0; end0b29dc4ddd955b185e622d34fda10397c545ede4/tag07-retries-end-v0.1.0. Exact45files and four stages are bound by checkpoints/stages manifests. Fresh rehearsal.json/log passes all states, intended failures, fixed diagnostics and final seven browser commands. Not an encoded-media approval.
+The reviewed finish is `node-react/07-retries-end-v0.1.2` at `6f7487032fe4b9b450ea2a03988343d57c508ec2`. The immutable start is `node-react/07-retries-start-v0.1.2`. Use the final correction step in the ordered guide even if an earlier exercise appears to work: intermediate exercise states deliberately contain bugs and can predate the navigation-safety correction.
 
-Only owned isolated VS Code TextEditor/named terminals/pinned native browser. Explicit absolute directories/Node22, real saved edits/commands, actual completion before captions. Preserve failed takes. Captions >=4s+.3s/word, opaque questions six additional quiet seconds. Label supplied helpers, authored AI and separate temporary test browsers. No screenshot polling, invented results or authority from cached owner name.
+## What to implement and why
 
-01 finished native preview: exact end on its own free port, prepare public shell/login/reference lists. Enter synthetic valid report/photo. Genuine browser Offline on both native target CDP and outer context; queue/reload, hold same ID. Reconnect, wait for actual automatic Sent/receipt without pressing Send. Show a different editable draft. Explain opening/online rechecks saved work, never promise exact sleeping-phone timing.
+### 1. Calculate the next eligible attempt
 
-02 standalone: show START-HERE, actual supplied bundle clone, start tag/new work branch, nvm/node22/npm ci, actual14API tests and separate build complete before continuing. Start owned API on a distinct port. Earlier videos optional. Show manual queued snapshot/ID/owner and API receipt safeguards that remain.
+Open [`packages/offline-core/retry.js`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/07-retries-end-v0.1.2/packages/offline-core/retry.js).
 
-03 supplied source: install changed complete files for03-provided-exercise. Explain deliberate missing failed-result deadline fields and wrong whole-editor send guard. Inspect retry.js (5s exponential/client15min cap/jitter/server minimum), due exclusions and expired lease; inspect actual protected API response header/error metadata, IDB setting check during lease claim and panel preference failure. Pure three timing tests pass but cannot prove reload/editor integration. Full npm ci/build/safe worker activation, preserve IDB. Do not present unfinished code as release.
+Read the retry base, cap, jitter and Retry-After parsing together. Client backoff is a retry policy; a valid server minimum can require waiting longer. Persist the resulting deadline instead of keeping it only in an in-memory timer.
 
-04 deadline: native browser about:blank; run actual separate deadline fixture. It commits a real original snapshot, returns503/Retry-After8seconds, and observes missing fields plus an early automatic retry before reload; its negative fixture is already Sent before/after reload. Show fresh JSON/log and specific assertion; one server receipt is inherited idempotency, not proof timing is correct. Type nextAttemptAt: retryAt and retryNotBefore: status === 'queued' ? error.retryAfterAt || 0 : 0 into failed-result change transaction, exact04state. Build, repeat identical fixture. Require saved exact same deadline across reload, no early retry, final Sent, one receipt and original image hash. Define deadline vs timer. Opaque question: does a15minute client cap permit retry before a server's one-hour minimum? Read+sixquiet, then No, honor later server minimum.
+### 2. Keep delivery independent of editing
 
-05 authored AI + editor: show complete prompt/weak suggestion/followup as authored scratch, not a live exchange. Run separate real held-response editor fixture at04: actual Notes disabled and specific assertion. Inspect exclusive vs deliver. Type this.deliver replacing this.exclusive only in sendOne, preserving all IDB owner/lease/immutable/receipt checks. Supplied deliver already independently guards delivery; do not remove guards wholesale. Exact05end, rebuild. Repeat fixture: actual sending/committedreport, Notes enabled, different unsaved typed note remains after receipt, server original note/photo unchanged. Show actual outputs rather than synthetic success display.
+Open [`packages/offline-core/engine.js`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/07-retries-end-v0.1.2/packages/offline-core/engine.js).
 
-06 native control: actual finished app. Persist Pause automatic sync via checkbox and hold saved preference. Queue real synthetic snapshot, reload, demonstrate row stays queued while paused. Keep another draft editable; Resume then actual automatic receipt. Explicitly explain an already-started send can finish. If using native throttled network to make sending visible, label actual CDP network latency and restore it; never fabricate a held server response. Scrolled separate Notes/row holds. Auth rows still manual after original-owner relogin,422blockednewdraft; no09feature claim.
+Give background delivery its own guard. A slow send must not lock unrelated form editing. Reconcile persisted deadlines and expired leases after reopening. Automatic retries only run when the browser permits the app to execute.
 
-07 actual tests: wait for14API and3scheduler tests0,10retry scenarios per390/1440,15manualoutbox/view and inherited fivebrowsercommands. run-suite output must await each real command and read fresh files. Explain timer/online/visibility,503/Retry-Afterreload,heldeditor,preferencequota,pause,authstop,422stop,expiredleaseandtwo-viewcoverage are local isolated variants. Full Git diff including added modules, exact stagedendcomparison; fresh bundle clone selecting end, full npm ci/14API/build independently complete.
+### 3. Check ownership and pause when claiming work
 
-08 opaque question: after a transient failure, what survives reload and what stays unchanged? Read+sixquiet before answer: saved next eligibility/server minimum; original owner/operationID/form/photo bytes. Timer is only a wake-up; reconcile saved work when execution resumes. Next action actual local503/reload and editor fixtures. Next08dashboard/manualbulk controls,09authorityrenewal. Complete public source; one planned collection, no price/narration/publication/ownerapproval claim.
+Open [`packages/offline-core/storage.js`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/07-retries-end-v0.1.2/packages/offline-core/storage.js).
+
+Coordinate a row’s original-owner lease with its committed automatic-sync preference. Missing a cross-tab message must not bypass Pause. An already-started request may finish; Pause prevents later automatic claims.
+
+## Check the result before continuing
+
+Cause a retryable server failure in the provided fixture, reload and inspect the stored deadline. Check Pause, server Retry-After, a held request while editing another draft, and owner/auth failures separately.
+
+From the finished checkpoint, run:
+
+```sh
+npm ci
+npm test
+npm run build
+npx playwright install chrome
+npm run test:scheduler
+npm run test:browser:retries
+npm run test:browser:navigation
+```
+
+Run browser fixtures sequentially after stopping your manual demo. The fixtures use their own test data and servers. HTTPS tests have the additional prerequisites explained in DEPLOYMENT.md; they are not a replacement for a real production deployment.
+
+## Read the code without keeping up with typing
+
+Open [FEATURE.patch](FEATURE.patch) for the entire lesson, or one numbered patch from the setup guide for a smaller change. The complete-file links show the surrounding imports, functions and event handlers. Keep your edits on your own branch, and use a separate worktree if you want to inspect a different checkpoint without disturbing them.

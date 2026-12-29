@@ -1,25 +1,48 @@
-# Lesson 08: detailed coding notes
+# 08. Build a manual sync dashboard — file-by-file guide
 
-[Start here](README.md) for public-repository setup, ordered changes and final corrections. The scene notes below describe the recorded exercises; some intermediate states deliberately fail. The final step and finish branch contain the reviewed source.
+[Setup and ordered changes](README.md) · [Starter](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/08-sync-start) · [Finished code](https://github.com/kode-kombat/offline-forms-pwa/tree/node-react/08-sync-end-v0.1.2)
 
-# Part08 ordered source and action plan
+Start with this lesson’s README. Keep its numbered changes beside your editor. Each change links to a patch and a complete source checkpoint; do one change, inspect the browser, then continue. You do not need private recording tools, rehearsal diagnostics or any purchase.
 
-Start0b29dc4/tag08-sync-start-v0.1.0; exact end0698998541dd66355dbefdde89f575518e6006fe/tag08-sync-end-v0.1.0,47files. Independent technical2/final/commit binding and the fresh four-state/eight-browser-command replay pass. Teaching, article, producer and encoded-media reviews are separate gates.
+The reviewed finish is `node-react/08-sync-end-v0.1.2` at `91834951c102027bc49cfc3cf8bf94444c5959ab`. The immutable start is `node-react/08-sync-start-v0.1.2`. Use the final correction step in the ordered guide even if an earlier exercise appears to work: intermediate exercise states deliberately contain bugs and can predate the navigation-safety correction.
 
-Use only the owned isolated VS Code editor, named terminals and pinned native BrowserView. Every typed edit saves a real file. Commands use explicit directories and Node22; await actual exits before claiming completion. Preserve prior takes. Captions allow4seconds plus0.3seconds per word; opaque questions add six quiet seconds. Label supplied code, authored AI and separate browser/SQL fixtures. No screenshot polling or invented results.
+## What to implement and why
 
-01 — Finished preview. Exact47file end on a separate port, real login/public shell/protected choices. Persist Pause, queue three distinct valid synthetic photo reports and save different editor Notes. Manual Sync all waits for three Sent receipts and a real completed summary. Hold the preserved separate Notes. Inspect counts, unsynced-empty filter, title/ID search and recent history. Do not claim a native auth failure or cancellation that was not filmed.
+### 1. Capture and coordinate the batch
 
-02 — Show START-HERE. Actually clone bundle, select start tag, create branch, nvm use/Node22/full npm ci. Wait for fourteen API passes and separate successful build; start only the owned API. Earlier features and all source are included. Define captured batch, await, eligibility, lease, skipped versus not attempted, local history and locally committed receipt before use.
+Open [`packages/offline-core/engine.js`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/08-sync-end-v0.1.2/packages/offline-core/engine.js).
 
-03 — Supply the full03 state, install/build and activate its public worker safely without clearing IDB. Inspect syncAll original IDs/oldest-first sort/awaited sendOne, per-row owner/server-minimum/live-lease checks and independent draft editing. Inspect all-metadata counts/search/filter, first20/Show more, last10 local delivery events for each snapshot, committed with status. Explicitly name the deliberately omitted post-session batch guard and interrupted-account stopReason. API remains unchanged.
+Read syncAll separately from sendOne. Recheck the shared batch guard after awaiting session state; two views must not both begin the same batch from a stale pre-await check. Work from the selected set and report rows that were skipped or never attempted.
 
-04 — Native about:blank, then actual separate race diagnostic. Name its controlled test-only online-eligibility flag and actual held session HTTP/acknowledgement. It is not physical network loss. Negative trace: automatic probe claims under a manual batch and healthy untouched rows can be labeled failed. Read actual attempts, IDs and counts. Type the post-await batchBusy/batchStop check in tick immediately before claiming delivery, matching04. Build/repeat: automatic claimfalse, three original operations/photos Sent once with original hashes. Opaque question about checking a value before await, reading plus six quiet seconds, then explain rechecking current state.
+### 2. Show actionable queue status
 
-05 — Authored AI prompt/weak answer/focused follow-up; full copyable companion text. Separate actual auth fixture deletes temporary server sessions after the first report commits. FirstSent/secondauth/thirdqueued-attempt0; unfinished04 falsely says Finished. Type stopReason in the account/connection catch before break, matching exact05 end. Build/repeat: Stopped with original-account reason, one not attempted and original accepted image. An anonymous GETsession is not an upload POST401. Do not claim Part09 renewal exists here.
+Open [`apps/react-web/src/offline-shell.jsx`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/08-sync-end-v0.1.2/apps/react-web/src/offline-shell.jsx).
 
-06 — Actual finished native queue/search/status/history beside different dirty Notes. Text status labels accompany color. If native Stop is demonstrated, use an explicitly labeled real network-latency fixture and restore it; otherwise point to the provided held-response automated test. Stop/Pause do not cancel an already-started request. Rejected data means corrected new draft/new ID; auth means original-owner login then manual Send/Sync all in08.
+Display each row’s status, error and next eligible time. Distinguish Sent, waiting, authentication required and blocked content. Manual Send and Sync all must not erase the user’s separate editor draft.
 
-07 — Actually complete fourteen API, three scheduler and eight browser commands. Sync is six combined records/view390/1440 plus three separate390 coordination/adverse fixture groups. Other-view logout is separate independent evidence. Read fresh files/exit0; include live lease/minimum skips,422/503 continue and unrelated dirty-save error preservation, plus inherited retry/outbox/reference/photo/draft/storage/shell. State local/viewport/fixture limits honestly.
+### 3. Explain an interrupted batch
 
-08 — Full Git diff and staged exact end47files; fresh bundle clone/end tag/full npm ci/fourteen API/build, all completed visibly. Opaque firstSent/secondauth/thirdnotattempted question, reading plus six quiet seconds, then Stopped/reason/one not attempted/original work preserved. Next09 authority renewal/relogin resumption. Complete public source; no purchase-only gap, price, narration, publication or owner approval.
+Open [`packages/offline-core/engine.js`](https://github.com/kode-kombat/offline-forms-pwa/blob/node-react/08-sync-end-v0.1.2/packages/offline-core/engine.js).
+
+If connection or account authority changes mid-batch, stop and retain an explicit reason and remaining count. Stop after current lets an in-flight receipt finish; it is not a promise to cancel a request already accepted by the server.
+
+## Check the result before continuing
+
+Queue several valid forms, sync the batch and inspect each outcome. Exercise Stop after current and an interrupted session. Confirm the summary distinguishes completed rows from unattempted rows and preserves unrelated notes.
+
+From the finished checkpoint, run:
+
+```sh
+npm ci
+npm test
+npm run build
+npx playwright install chrome
+npm run test:browser:sync
+npm run test:browser:navigation
+```
+
+Run browser fixtures sequentially after stopping your manual demo. The fixtures use their own test data and servers. HTTPS tests have the additional prerequisites explained in DEPLOYMENT.md; they are not a replacement for a real production deployment.
+
+## Read the code without keeping up with typing
+
+Open [FEATURE.patch](FEATURE.patch) for the entire lesson, or one numbered patch from the setup guide for a smaller change. The complete-file links show the surrounding imports, functions and event handlers. Keep your edits on your own branch, and use a separate worktree if you want to inspect a different checkpoint without disturbing them.
