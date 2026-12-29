@@ -1,6 +1,6 @@
-# API contract: implemented Node checkpoint06
+# API contract: Node checkpoint07
 
-This document describes the Node/Express implementation in this checkpoint. Other backends/frontends and the advertised nine pairings have **not** been implemented or verified here. A schema or this document alone does not establish interoperability. Full-account switching, automatic retries and renewed-session recovery are later work.
+This document describes the Node/Express implementation in this checkpoint. Other backends/frontends and the advertised nine pairings have **not** been implemented or verified here. A schema or this document alone does not establish interoperability. Full-account switching and renewed-session recovery remain later work. The client retry implementation has a bounded local technical pass; the wire endpoints below retain checkpoint06 shape. Valid Retry-After on429/503 is used as a stored lower bound by the client.
 
 All endpoints share the app's origin. Protected responses use Cache-Control: no-store and stay outside the public worker cache. Session identity comes from the HttpOnly, SameSite=Lax cookie. Mutations require the current X-CSRF-Token from session/login responses; a supplied Origin must match the app's expected origin. The browser sends credentials same-origin. Server cookies are Secure in configured production mode.
 

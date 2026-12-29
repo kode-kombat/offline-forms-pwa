@@ -2,6 +2,7 @@ import { all, read, put, change, putReferenceSet } from './storage.js';
 import { parseReferenceData } from './references.js';
 import { withIdentityLock } from './identity.js';
 import { preparePhotos } from './photos.js';
+import { nextAttempt, parseRetryAfter, due } from './retry.js';
 
 const empty = () => ({ title: '', notes: '', location: '', room: '', category: '' });
 const forNotice = (error, noticeFor, noticeRecordId = null) =>
@@ -19,6 +20,10 @@ export class Fieldnotes {
       draft: null,
       dirty: false,
       busy: false,
+      deliveryBusy: false,
+      syncEnabled: true,
+      syncPreferenceStatus: '',
+      syncStatus: 'Automatic sync waits for the original server account.',
       saveStatus: 'Not saved yet',
       notice: '',
       noticeFor: null,
@@ -99,7 +104,34 @@ export class Fieldnotes {
         'connection'
       );
     }
-    const data = await response.json();
+    if (response.status === 401 && route !== 'login') this.set({ needsLogin: true });
+    const retryAfterAt = [429, 503].includes(response.status)
+      ? parseRetryAfter(response.headers.get('Retry-After'))
+      : null;
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      throw forNotice(
+        Object.assign(
+          Error(
+            'The server response could not be read. Delivery is unconfirmed; keep the original snapshot.'
+          ),
+          { status: response.status, code: 'unexpected_response', retryAfterAt }
+        ),
+        'connection'
+      );
+    }
+    if (!data || typeof data !== 'object' || Array.isArray(data))
+      throw forNotice(
+        Object.assign(
+          Error(
+            'The server returned an invalid API response. Keep the unchanged snapshot for retry.'
+          ),
+          { status: response.status, code: 'unexpected_response', retryAfterAt }
+        ),
+        'connection'
+      );
     if (data.csrfToken) this.csrf = data.csrfToken;
     if (!response.ok) {
       if (
@@ -114,7 +146,7 @@ export class Fieldnotes {
       throw forNotice(
         Object.assign(
           Error(data.error?.message || 'The server request did not complete.'),
-          { status: response.status, code: data.error?.code }
+          { status: response.status, code: data.error?.code, retryAfterAt }
         ),
         response.status >= 500
           ? 'connection'
@@ -140,15 +172,27 @@ export class Fieldnotes {
         })
       );
       if (!this.timer) {
-        this.timer = setInterval(() => this.safe(() => this.reconcile(false)), 1000);
+        this.timer = setInterval(
+          () =>
+            this.safe(async () => {
+              await this.reconcile(false);
+              await this.tick();
+            }),
+          1000
+        );
         this.online = () =>
           this.safe(async () => {
             await this.flushLogout();
             await this.checkSession();
+            await this.tick();
           });
         this.offline = () => this.set({ needsLogin: true });
         this.visible = () => {
-          if (!document.hidden) this.safe(() => this.reconcile(true));
+          if (!document.hidden)
+            this.safe(async () => {
+              await this.reconcile(true);
+              await this.tick();
+            });
         };
         addEventListener('offline', this.offline);
         addEventListener('online', this.online);
@@ -199,6 +243,7 @@ export class Fieldnotes {
     this.set({ user, needsLogin: !authenticated, logoutPending: false });
     await this.refresh();
     await this.loadReferences();
+    await this.loadSyncSettings();
     if (!active) {
       const latest = this.snapshot.records[0],
         row = latest ? await read(latest.id) : null;
@@ -599,6 +644,8 @@ export class Fieldnotes {
             queuedAt: Date.now(),
             updated: Date.now(),
             attempts: 0,
+            nextAttemptAt: 0,
+            retryNotBefore: 0,
             error: null,
             receipt: null
           };
@@ -616,8 +663,8 @@ export class Fieldnotes {
       return queued;
     });
   }
-  async sendOne(id) {
-    return this.exclusive(async () => {
+  async sendOne(id, { automatic = false } = {}) {
+    return this.exclusive(async () => { // Exercise: background HTTP blocks the whole editor.
       const ownerId = this.snapshot.user?.id;
       if (!ownerId) throw Error('Sign in as this queued form’s original owner.');
       if (!navigator.onLine)
@@ -634,6 +681,13 @@ export class Fieldnotes {
           if (!current || current.kind !== 'submission' || current.ownerId !== ownerId)
             throw Error('Queued form unavailable for this account.');
           if (current.status === 'sent') return undefined;
+          if (current.retryNotBefore > Date.now())
+            throw Error(
+              'The server requested a wait until ' +
+                new Date(current.retryNotBefore).toLocaleString() +
+                '. The unchanged snapshot stays queued.'
+            );
+          if (automatic && !due(current)) return undefined;
           if (current.status === 'blocked')
             throw Error(
               'The server rejected this snapshot. Copy it to a new draft to correct it; do not reuse its operation ID for changed contents.'
@@ -652,9 +706,11 @@ export class Fieldnotes {
             updated: Date.now()
           };
         },
-        ownerId
+        ownerId,
+        automatic
       );
       if (!row) {
+        await this.loadSyncSettings();
         await this.refresh();
         return;
       }
@@ -713,16 +769,17 @@ export class Fieldnotes {
               updated: Date.now(),
               leaseUntil: 0,
               leaseId: null,
-              error: null
+              error: null,
+              nextAttemptAt: null,
+              retryNotBefore: 0
             };
           },
           ownerId
         );
-        this.notify(
+        this.deliveryNotice(
           'Server receipt ' +
             result.receipt +
             ' committed on this device. This snapshot is sent.',
-          'outbox',
           id
         );
       } catch (error) {
@@ -732,6 +789,9 @@ export class Fieldnotes {
             : [409, 422, 413].includes(error.status)
               ? 'blocked'
               : 'queued';
+        error.deliveryAttemptRecorded = true;
+        const retryAt =
+          status === 'queued' ? nextAttempt(row.attempts, error.retryAfterAt) : null;
         try {
           await change(
             id,
@@ -743,6 +803,7 @@ export class Fieldnotes {
                     updated: Date.now(),
                     leaseId: null,
                     leaseUntil: 0,
+                    // Exercise: persist the retry deadline and server minimum.
                     error: {
                       message: error.message,
                       code: error.code || 'unconfirmed',
@@ -770,6 +831,166 @@ export class Fieldnotes {
     }).catch((error) => {
       throw forNotice(error, 'outbox', id);
     });
+  }
+  async deliver(fn) {
+    if (this.deliveryActive)
+      throw Error('Another snapshot is being sent. You can keep editing this draft.');
+    this.deliveryActive = true;
+    this.set({ deliveryBusy: true });
+    try {
+      return await fn();
+    } finally {
+      this.deliveryActive = false;
+      this.set({ deliveryBusy: false });
+    }
+  }
+  deliveryNotice(message, id) {
+    if (
+      !this.snapshot.notice ||
+      (this.snapshot.noticeFor === 'outbox' && this.snapshot.noticeRecordId === id)
+    )
+      this.notify(message, 'outbox', id);
+  }
+  syncHint(message) {
+    if (this.snapshot.syncStatus !== message) this.set({ syncStatus: message });
+  }
+  async loadSyncSettings() {
+    const ownerId = this.snapshot.user?.id;
+    if (!ownerId) return;
+    const saved = await read('sync-settings:' + ownerId);
+    if (this.snapshot.user?.id !== ownerId) return;
+    const enabled =
+      !saved ||
+      (saved.kind === 'sync-settings' &&
+        saved.ownerId === ownerId &&
+        saved.enabled === true);
+    this.set({ syncEnabled: enabled });
+    if (!enabled)
+      this.syncHint(
+        'Automatic sync is paused on this device. An already-started send may finish.'
+      );
+  }
+  async setAutomatic(enabled) {
+    return this.exclusive(async () => {
+      const ownerId = this.snapshot.user?.id;
+      if (!ownerId || typeof enabled !== 'boolean')
+        throw Error(
+          'Open the original owner workspace before changing automatic sync.'
+        );
+      const previous = this.snapshot.syncEnabled;
+      // Reflect the requested checkbox immediately; claim transactions still consult
+      // the committed setting. Report persistence only after its transaction completes.
+      this.set({
+        syncEnabled: enabled,
+        syncPreferenceStatus: 'Saving automatic sync preference…'
+      });
+      try {
+        await change(
+          'sync-settings:' + ownerId,
+          () => ({
+            id: 'sync-settings:' + ownerId,
+            kind: 'sync-settings',
+            ownerId,
+            enabled,
+            updated: Date.now()
+          }),
+          ownerId
+        );
+        this.set({
+          syncEnabled: enabled,
+          syncPreferenceStatus: 'Automatic sync preference saved on this device.'
+        });
+        this.syncHint(
+          enabled
+            ? 'Automatic sync is enabled while this app can run.'
+            : 'Automatic sync is paused on this device. An already-started send may finish.'
+        );
+        this.broadcast();
+        return true;
+      } catch (error) {
+        this.set({
+          syncEnabled: previous,
+          syncPreferenceStatus:
+            'Preference was not saved. The previous setting is retained. ' +
+            error.message
+        });
+        return false;
+      }
+    });
+  }
+  async tick() {
+    if (
+      this.tickBusy ||
+      this.snapshot.busy ||
+      this.deliveryActive ||
+      !this.snapshot.user ||
+      !this.snapshot.ready
+    )
+      return;
+    if (!this.snapshot.syncEnabled) {
+      this.syncHint(
+        'Automatic sync is paused on this device. An already-started send may finish.'
+      );
+      return;
+    }
+    if (!navigator.onLine) {
+      this.syncHint(
+        'Offline. Saved retry deadlines and snapshots remain on this device.'
+      );
+      return;
+    }
+    if (this.storageRetryAt > Date.now()) return;
+    const now = Date.now(),
+      ownerId = this.snapshot.user.id,
+      pending = this.snapshot.outbox
+        .filter((row) => due(row, now))
+        .sort(
+          (a, b) =>
+            (a.nextAttemptAt || 0) - (b.nextAttemptAt || 0) || a.queuedAt - b.queuedAt
+        );
+    if (!pending.length) {
+      this.syncHint(
+        'No automatic delivery is due. Saved deadlines resume when this app can run.'
+      );
+      return;
+    }
+    this.tickBusy = true;
+    try {
+      if (this.snapshot.needsLogin) {
+        if (this.sessionProbeAt > now) return;
+        this.sessionProbeAt = now + 30000;
+        try {
+          await this.checkSession();
+        } catch {}
+        if (this.snapshot.needsLogin || this.snapshot.user?.id !== ownerId) {
+          this.syncHint(
+            'Waiting for the original server account. Saved snapshots remain; sign in if requested.'
+          );
+          return;
+        }
+      }
+      this.syncHint('Sending a frozen snapshot. You can keep editing another draft.');
+      try {
+        await this.sendOne(pending[0].id, { automatic: true });
+      } catch (error) {
+        if (!error.deliveryAttemptRecorded) this.storageRetryAt = Date.now() + 30000;
+        this.deliveryNotice(error.message, pending[0].id);
+      }
+    } finally {
+      this.tickBusy = false;
+      if (!this.snapshot.syncEnabled)
+        this.syncHint(
+          'Automatic sync is paused on this device. An already-started send may finish.'
+        );
+      else if (this.snapshot.needsLogin)
+        this.syncHint(
+          'Waiting for the original server account. Saved snapshots remain; sign in if requested.'
+        );
+      else
+        this.syncHint(
+          'Delivery check finished. Saved snapshots and retry deadlines are shown below.'
+        );
+    }
   }
   async copyQueued(id) {
     return this.exclusive(async () => {
@@ -817,6 +1038,16 @@ export class Fieldnotes {
           row.receipt +
           ' committed on this device. This snapshot is sent.';
         if (this.snapshot.notice !== notice) this.notify(notice, 'outbox', row.id);
+      } else {
+        const failed = rows.find(
+          (row) =>
+            row.id === this.snapshot.noticeRecordId &&
+            row.kind === 'submission' &&
+            ['queued', 'auth', 'blocked'].includes(row.status) &&
+            row.error?.message
+        );
+        if (failed && this.snapshot.notice !== failed.error.message)
+          this.notify(failed.error.message, 'outbox', failed.id);
       }
     }
   }
@@ -868,6 +1099,7 @@ export class Fieldnotes {
     } else if (refresh) {
       await this.refresh();
       await this.loadReferences();
+      await this.loadSyncSettings();
     }
   }
   dispose() {

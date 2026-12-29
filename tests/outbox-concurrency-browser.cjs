@@ -9,6 +9,24 @@ async function login(p, user = 'Holmes') {
   await p.getByLabel('Username', { exact: true }).fill(user);
   await p.getByLabel('Password', { exact: true }).fill('community-demo-2026');
   await p.getByRole('button', { name: 'Sign in', exact: true }).click();
+  if (user === 'Holmes') {
+    await p
+      .getByRole('heading', { name: 'Server session checked: ' + user, exact: true })
+      .waitFor();
+    if (
+      await p
+        .getByLabel('Automatic sync while this app is open', { exact: true })
+        .isChecked()
+    ) {
+      await p
+        .getByLabel('Automatic sync while this app is open', { exact: true })
+        .uncheck();
+      await p
+        .locator('[data-sync-status]')
+        .filter({ hasText: 'Automatic sync is paused' })
+        .waitFor();
+    }
+  }
 }
 async function fill(p) {
   await p.getByLabel('Title', { exact: true }).fill('Shared frozen form');
