@@ -1,0 +1,49 @@
+diff --git a/apps/node-api/src/app.mjs b/apps/node-api/src/app.mjs
+index 44daf45..3fcd2e6 100644
+--- a/apps/node-api/src/app.mjs
++++ b/apps/node-api/src/app.mjs
+@@ -99,6 +99,44 @@ export function createApp(options = {}) {
+           }
+         })
+   });
++  app.post('/api/login', limiter, async (req, res) => {
++    const user = authenticate(db, req.body?.username, req.body?.password);
++    if (!user)
++      return res
++        .status(401)
++        .json({
++          error: { code: 'credentials', message: 'Check your username and password.' }
++        });
++    await new Promise((resolve, reject) =>
++      req.session.regenerate((error) => (error ? reject(error) : resolve()))
++    );
++    req.session.user = user;
++    const csrfToken = generateToken(req);
++    await new Promise((resolve, reject) =>
++      req.session.save((error) => (error ? reject(error) : resolve()))
++    );
++    res.json({ user, csrfToken });
++  });
++  app.get('/api/lookups', (req, res) => {
++    if (!req.session.user)
++      return res
++        .status(401)
++        .json({
++          error: { code: 'sign_in', message: 'Sign in before reading protected data.' }
++        });
++    res.json({
++      version: '1',
++      locations: [
++        { id: 'hall', name: 'Community hall', rooms: ['Main room', 'Kitchen'] },
++        {
++          id: 'library',
++          name: 'Neighborhood library',
++          rooms: ['Reading room', 'Entrance']
++        }
++      ],
++      categories: ['Lighting', 'Water leak', 'Access', 'Other']
++    });
++  });
+   if (staticRoot) {
+     app.use((_req, res, next) => {
+       res.set(
