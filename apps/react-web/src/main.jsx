@@ -43,7 +43,11 @@ function App() {
     try {
       await task();
     } catch (error) {
-      setNotice(error.message || 'Could not reach the server.');
+      setNotice(
+        navigator.onLine
+          ? error.message || 'Could not reach the server.'
+          : 'Offline: the interface reopened, but server identity cannot be checked. Reconnect to sign in or inspect protected data.'
+      );
     } finally {
       setBusy(false);
     }

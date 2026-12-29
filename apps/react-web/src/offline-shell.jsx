@@ -37,7 +37,8 @@ export function OfflineShell() {
       );
     };
     navigator.serviceWorker.addEventListener('controllerchange', update);
-    Promise.reject(new Error('Exercise: register the generated worker here.'))
+    navigator.serviceWorker
+      .register('/sw.js', { updateViaCache: 'none' })
       .then((value) => {
         registration = value;
         update();
