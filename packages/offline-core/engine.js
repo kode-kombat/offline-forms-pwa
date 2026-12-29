@@ -1112,7 +1112,7 @@ export class Fieldnotes {
       }
       // A manual batch may have started while checkSession was awaiting HTTP.
       // Recheck immediately before synchronously acquiring the delivery guard.
-      // Exercise: recheck the manual batch after awaited server identity.
+      if (this.snapshot.batchBusy || this.batchStop) return;
       this.syncHint('Sending a frozen snapshot. You can keep editing another draft.');
       try {
         await this.sendOne(pending[0].id, { automatic: true });
